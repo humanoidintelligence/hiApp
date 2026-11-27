@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hiapp"
+version = "0.0.1"
+description = "An app for hi-Series agentic robot software stacks."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.9"
+authors = [
+    { name = "Peng Li" },
+    { name = "Yifei Zhang" },
+    { name = "Zihan Zhuang" },
+    { name = "Yi Dong" },
+    { name = "Tao Gui" },
+    { name = "Xipeng Qiu" },
+]
+keywords = ["humanoid", "robotics", "web", "teleoperation", "dashboard", "mujoco"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "hirobot>=0.0.8",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "numpy",
+]
+
+[project.urls]
+Homepage = "https://github.com/humanoidintelligence/hiApp"
+Repository = "https://github.com/humanoidintelligence/hiApp"
+Changelog = "https://github.com/humanoidintelligence/hiApp/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+camera = ["opencv-python"]
+dev = ["pytest", "ruff", "httpx"]
+
+[project.scripts]
+hiapp = "hiapp.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+hiapp = ["web/*", "web/**/*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+extend-exclude = ["scratch"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "W"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

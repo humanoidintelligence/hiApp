@@ -1,0 +1,743 @@
+:root {
+  --r: 10px; --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
+    "PingFang SC", "Noto Sans CJK SC", sans-serif;
+}
+/* Themes: <html data-theme="dark|light">. Dark is also the fallback when the attribute is missing.
+   Tints of a colour are color-mix(in srgb, <colour> N%, transparent) throughout. */
+:root, :root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1216; --panel: #171b21; --panel2: #1e232b; --line: #2a313b; --line-strong: #3a4350;
+  --row-line: #222831; --text: #e6e9ee; --muted: #8b95a3; --disabled: #5a6370;
+  --accent: #4f8cff; --ok: #3fb97c; --warn: #f0a33a; --danger: #e5484d;
+  --sim: #4f8cff; --view: #8b95a3; --ctl: #f0a33a;
+  --on-accent: #fff; --on-warn: #000; --knob: #fff; --thumb-ring: #fff3;
+  --danger-bg: #2a1517; --media-bg: #000; --estop-ring: #b0242a;
+  --shadow: #0008; --shadow-lg: #000a; --backdrop: #000a;
+  --sky: #2b4a78; --ground: #5a4632; --horizon-line: #fff;
+  --chart-grid: #2a313b; --chart-text: #8b95a3; --chart-target: #f0a33a; --chart-actual: #4f8cff;
+  /* Chart series, in this order (ov charts and their legends). Validated as a categorical set:
+     adjacent CVD dE >= 8.4, normal-vision dE >= 19.3, all >= 3:1 on --panel2. */
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+  --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+}
+/* Light: text 16:1 and muted 6.9:1 on panels; status colours darkened to 5.7-6.2:1 on white. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f5f8; --panel: #ffffff; --panel2: #eef1f5; --line: #d5dae1; --line-strong: #b3bac4;
+  --row-line: #e6e9ee; --text: #1a1f27; --muted: #525b68; --disabled: #9aa2ad;
+  --accent: #1f5bd0; --ok: #11703d; --warn: #8f5300; --danger: #c4252b;
+  --sim: #1f5bd0; --view: #525b68; --ctl: #8f5300;
+  --on-accent: #fff; --on-warn: #fff; --knob: #fff; --thumb-ring: #fffc;
+  --danger-bg: #fdecec; --media-bg: #e3e7ec; --estop-ring: #8f1c21;
+  --shadow: #1a1f2729; --shadow-lg: #1a1f2733; --backdrop: #1a1f2766;
+  --sky: #8fb4e3; --ground: #c2a27e; --horizon-line: #fff;
+  --chart-grid: #d5dae1; --chart-text: #525b68; --chart-target: #b86200; --chart-actual: #1f5bd0;
+  /* Chart series: the same eight hues stepped for light (adjacent CVD dE >= 9.1). Some sit
+     under 3:1 on --panel2, so every chart has a legend with live values. */
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); }
+button, input { font: inherit; color: inherit; }
+.muted { color: var(--muted); }
+.spacer { flex: 1; }
+h1 { font-size: 20px; margin: 0; font-weight: 600; }
+h2 { font-size: 17px; margin: 0 0 4px; }
+h3 { font-size: 13px; margin: 0 0 10px; color: var(--muted); font-weight: 500; text-transform: none; }
+
+/* ---------------------------------------------------------------- top bar */
+.topbar { height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 16px;
+  background: var(--panel); border-bottom: 1px solid var(--line); position: relative; z-index: 5; }
+.topbar.mode-control { box-shadow: inset 0 -2px 0 var(--ctl); }
+.topbar.mode-sim { box-shadow: inset 0 -2px 0 var(--sim); }
+.brand { display: flex; align-items: center; }
+.brand img { display: block; width: 30px; height: 30px; border-radius: 7px; }
+.pill-wrap { position: relative; }
+.robot-pill { display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 99px;
+  background: var(--panel2); border: 1px solid var(--line); cursor: pointer; }
+.robot-pill:hover { border-color: var(--line-strong); }
+.robot-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.robot-pill.live .dot { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent); }
+.mode-tag { font-size: 12px; padding: 1px 8px; border-radius: 99px; display: none; }
+.mode-tag.sim { display: inline; background: color-mix(in srgb, var(--sim) 13%, transparent); color: var(--sim); }
+.mode-tag.view { display: inline; background: color-mix(in srgb, var(--view) 13%, transparent); color: var(--view); }
+.mode-tag.control { display: inline; background: color-mix(in srgb, var(--ctl) 13%, transparent); color: var(--ctl); }
+/* Control switch: label + toggle in one button; green when this page holds control. */
+.lease { display: none; align-items: center; gap: 10px; height: 34px; padding: 0 6px 0 12px; border-radius: 99px;
+  border: 1px solid var(--line); background: var(--panel2); color: var(--muted); cursor: pointer; font: inherit; }
+.lease.show { display: flex; }
+.lease:hover { border-color: var(--line-strong); }
+.lease.held { border-color: color-mix(in srgb, var(--ok) 40%, transparent); background: color-mix(in srgb, var(--ok) 8%, transparent); color: var(--ok); }
+.lease.taken { border-color: color-mix(in srgb, var(--warn) 40%, transparent); color: var(--warn); }
+.lease-short { display: none; }
+.switch { position: relative; width: 36px; height: 22px; border-radius: 99px; background: var(--line-strong); transition: background .15s; }
+.knob { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--knob);
+  transition: left .15s; }
+.lease.held .switch { background: var(--ok); }
+.lease.held .knob { left: 17px; }
+.tb-sep { width: 1px; height: 24px; background: var(--line); }
+body:not(.has-session) .tb-sep { display: none; }
+/* Health readout in the top bar: battery, max temperature, robot state. Each a read-only chip
+   that matches the language/theme buttons (.tb-toggle): 34px tall, bordered, same type size.
+   The state chip turns red (.bad) on a fault. Hidden without a session. */
+.tb-health { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+body:not(.has-session) .tb-health { display: none; }
+.tb-health .tbh { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px;
+  padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2);
+  color: var(--text); font-size: 13px; line-height: 1; white-space: nowrap; }
+.tb-health .tbh svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round; flex: none; color: var(--muted); }
+.tb-health .tbh b { font-weight: 500; }
+.tb-health .tbh.bad { border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.tb-health .tbh.bad, .tb-health .tbh.bad svg, .tb-health .tbh.bad b { color: var(--danger); }
+/* Language and theme toggles: small square-ish buttons, shown on every screen size. */
+.tb-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; height: 34px;
+  min-width: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2);
+  color: var(--text); font-size: 13px; line-height: 1; cursor: pointer; white-space: nowrap; }
+.tb-toggle:hover { border-color: var(--accent); }
+.tb-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tb-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; }
+/* Top-bar menus (account, and the robot pill's switch/disconnect). */
+.menu-wrap { position: relative; }
+.nav-connect { height: 34px; display: flex; align-items: center; gap: 6px; }
+.caret { display: none; font-size: 10px; color: var(--muted); }
+body.has-session .caret { display: inline; }
+.menu { display: none; position: absolute; right: 0; top: calc(100% + 6px); min-width: 150px; padding: 5px; z-index: 40;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px var(--shadow-lg); }
+.menu-wrap.open .menu, .pill-wrap.open .menu { display: flex; flex-direction: column; }
+/* The pill sits at the left edge, so its menu opens flush-left under it. */
+#connect-menu { left: 0; right: auto; }
+.menu button { text-align: left; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--text); font: inherit; cursor: pointer; }
+.menu button:hover { background: var(--panel); }
+.menu button.danger { color: var(--danger); }
+.estop { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 18px 0 10px;
+  border: 0; border-radius: 99px; background: var(--danger); color: var(--on-accent); font-weight: 700;
+  font-size: 15px; cursor: pointer; box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 20%, transparent); }
+.estop:hover { filter: brightness(1.1); }
+.estop-ring { width: 24px; height: 24px; border-radius: 50%; border: 3px solid var(--on-accent); background: var(--estop-ring); }
+
+/* ---------------------------------------------------------------- buttons */
+.btn { height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--panel2); cursor: pointer; white-space: nowrap; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.small { height: 28px; padding: 0 10px; font-size: 13px; }
+.btn.ghost { background: transparent; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
+
+/* ---------------------------------------------------------------- layout */
+.layout { display: flex; height: calc(100% - 56px - 30px); }
+.sidenav { width: 150px; padding: 14px 10px; background: var(--panel); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 2px; }
+.sidenav a { padding: 7px 12px; border-radius: 7px; cursor: pointer; color: var(--text); user-select: none;
+  display: flex; justify-content: space-between; align-items: center; }
+.sidenav a:hover:not(.disabled) { background: var(--panel2); }
+.sidenav a.active { background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent); }
+.sidenav a.disabled { color: var(--disabled); cursor: default; }
+/* Cameras and Joints have no dedicated nav item for now: cameras are shown by the overview rail,
+   and Joints is reached from the home page's base-attitude + parts panel. Both pages and their
+   routes (#cameras, #joints) stay intact, to be given back a nav item when they do more. */
+.sidenav a[data-page="cameras"], .sidenav a[data-page="joints"] { display: none; }
+.nav-group { font-size: 12px; color: var(--muted); padding: 12px 12px 4px; }
+main { flex: 1; overflow: auto; padding: 22px 26px; }
+.page { display: none; }
+.page.active { display: block; }
+.page-head { margin-bottom: 18px; }
+.page-head.row { display: flex; align-items: center; gap: 10px; }
+.page-head p { margin: 4px 0 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+.span2 { grid-column: span 2; }
+input:not([type]) , input[type=number], input[type=text], input[type=password] { height: 32px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--panel2); outline: none; }
+input:focus { border-color: var(--accent); }
+
+/* ---------------------------------------------------------------- status bar */
+.statusbar { height: 30px; display: flex; gap: 18px; align-items: center; padding: 0 16px; font-size: 12px;
+  color: var(--muted); background: var(--panel); border-top: 1px solid var(--line); }
+.statusbar .err { color: var(--danger); max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.statusbar #sb-stall:empty { display: none; }
+.sb-alerts { display: none; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 99px;
+  border: 1px solid var(--line); background: var(--panel2); color: var(--warn); font-size: 12px; cursor: pointer; }
+.sb-alerts.show { display: inline-flex; }
+.sb-alerts.red { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.sb-alerts .adot, .al .adot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+
+/* ---------------------------------------------------------------- connect page */
+.filters { display: flex; gap: 12px; margin-bottom: 16px; }
+.filters input { width: 260px; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 0 14px; cursor: pointer; }
+.seg button.on { background: var(--panel2); color: var(--accent); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px;
+  cursor: pointer; transition: border-color .15s, transform .15s; display: flex; flex-direction: column; gap: 8px; }
+.card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.card .glyph { width: 44px; height: 44px; border-radius: 10px; background: var(--panel2); display: grid;
+  place-items: center; font-size: 22px; }
+.card .name { font-weight: 600; overflow-wrap: anywhere; }
+.card .meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--panel2); color: var(--muted); }
+.chip.sim { color: var(--sim); background: color-mix(in srgb, var(--sim) 10%, transparent); }
+.card.err { opacity: .5; cursor: default; }
+
+/* ---------------------------------------------------------------- overview */
+.grid-ov { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; }
+.kv dt, .kv .k { color: var(--muted); }
+.kv .v, .kv b, .tnum { font-variant-numeric: tabular-nums; }
+/* Home base attitude: deg() pads the sign, so a fixed right-aligned box keeps the digits still. */
+#ov-rpy b { min-width: 7.5ch; text-align: right; justify-self: start; }
+.attitude { display: flex; gap: 18px; align-items: center; }
+#horizon { width: 120px; height: 120px; flex: none; }
+#horizon .sky { fill: var(--sky); } #horizon .ground { fill: var(--ground); }
+#horizon .hline { stroke: var(--horizon-line); stroke-width: 1.2; } #horizon .ring { fill: none; stroke: var(--line); stroke-width: 3; }
+#horizon .plane { fill: none; stroke: var(--warn); stroke-width: 3; stroke-linecap: round; }
+.parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+a.part { color: inherit; text-decoration: none; cursor: pointer; border: 1px solid transparent; }
+a.part:hover { border-color: var(--accent); }
+.part { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--panel2); }
+.part b { flex: 1; }
+.thumbs { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.thumbs img, .cams img { width: 100%; border-radius: 8px; background: var(--media-bg); display: block; min-height: 80px; }
+.empty { color: var(--muted); padding: 18px 0; text-align: center; }
+
+/* ---------------------------------------------------------------- joints */
+/* A short chart strip above a grid of group cards: a docked side column stayed empty below
+   its chart while the cards went on. Every row is one line: short name, slider, position,
+   target, velocity (--jcols, shared with the column header .jhead). */
+.joints-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.chart-panel { order: -1; position: sticky; top: 0; z-index: 2; padding: 8px 12px; }
+.chart-panel h3 { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px; min-width: 0; }
+#chart-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#chart { display: block; width: 100%; height: 120px; }
+.legend { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.sw { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.sw.meas { background: var(--chart-actual); } .sw.tgt { background: var(--chart-target); }
+/* At most two cards a row (a left limb beside its right twin), one below 2 x 360 px. */
+#joint-groups { display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(360px, calc((100% - 12px) / 2))), 1fr));
+  gap: 12px; align-items: start; min-width: 0; }
+/* A group without a side (head, waist, a single arm) takes a whole row, so a left limb and its
+   right twin, which follow each other in GROUP_ORDER, share the next one. */
+#joint-groups .jgroup:not([data-side]) { grid-column: 1 / -1; }
+.jgroup { --jcols: minmax(60px, 7em) minmax(64px, 1fr) 6ch 6ch 5.4ch;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 6px 6px; min-width: 0; }
+.jgroup summary { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 6px 6px;
+  color: var(--text); font-weight: 600; user-select: none; list-style: none; }
+.jgroup summary::-webkit-details-marker { display: none; }
+.jgroup summary b { font-weight: 600; }
+.jgroup summary .caret { color: var(--muted); font-size: 11px; width: 10px; transition: transform .15s; }
+.jgroup[open] summary .caret { transform: rotate(90deg); }
+.jgroup summary .sep { color: var(--muted); }
+.jgroup summary .n { font-variant-numeric: tabular-nums; }
+.jhead { display: grid; grid-template-columns: var(--jcols); gap: 8px; padding: 0 8px 2px; font-size: 11px;
+  color: var(--muted); }
+.jhead .num { text-align: right; white-space: nowrap; }
+.jrow { display: grid; grid-template-columns: var(--jcols); gap: 8px; align-items: center;
+  padding: 3px 8px; border-radius: 6px; min-width: 0; }
+.jrow:hover, .jrow.sel { background: var(--panel2); }
+.jrow .jn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; font-size: 13px; }
+.jrow .num { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
+.jrow .vel { color: var(--muted); }
+.track { position: relative; height: 26px; }
+.track .bar { position: absolute; top: 11px; left: 0; right: 0; height: 4px; border-radius: 2px; background: var(--line); }
+.track .meas { position: absolute; top: 5px; width: 3px; height: 16px; border-radius: 2px; background: var(--accent);
+  transform: translateX(-1px); pointer-events: none; }
+.track input[type=range] { position: absolute; inset: 0; width: 100%; margin: 0; background: transparent;
+  -webkit-appearance: none; appearance: none; }
+.track input[type=range]::-webkit-slider-runnable-track { height: 26px; background: transparent; }
+.track input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: 6px;
+  border-radius: 50%; background: var(--warn); border: 2px solid var(--thumb-ring); cursor: grab; }
+.track input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--warn); border: 0; }
+.track input[type=range]:disabled::-webkit-slider-thumb { background: transparent; border-color: transparent; }
+.track input[type=range]:disabled::-moz-range-thumb { background: transparent; }
+.track .unknown { position: absolute; right: 0; top: -6px; font-size: 10px; color: var(--muted); }
+
+/* ---------------------------------------------------------------- cameras / skills / safety */
+.cams { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; max-width: 1400px; }
+.cam .cap { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); font-size: 12px; }
+/* 3D model view: a Cameras tile and an Overview figure; one canvas moves between them. */
+.m3d-host { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden;
+  background: var(--media-bg); touch-action: none; }
+.m3d-view { position: absolute; inset: 0; }
+.m3d-canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.m3d-canvas:active { cursor: grabbing; }
+.m3d-reset { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; padding: 0; display: grid;
+  place-items: center; border-radius: 8px; border: 1px solid var(--line); cursor: pointer; color: var(--text);
+  background: color-mix(in srgb, var(--panel) 85%, transparent); }
+.m3d-reset:hover { border-color: var(--accent); color: var(--accent); }
+.m3d-reset svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; }
+.m3d-msg { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; align-items: center;
+  justify-content: center; padding: 12px; text-align: center; font-size: 13px; }
+.m3d-why { font-size: 12px; opacity: .85; overflow-wrap: anywhere; }
+.m3d-detail { font-family: ui-monospace, monospace; font-size: 11px; max-width: 100%; }
+/* Overview: info panels left, the 3D model fills the wide centre, cameras right. */
+/* Overview media region: a Zoom-style stage + rail. .ov-stagewrap holds the big stage and the
+   thumbnail rail; tiles (.ov-tile) move between them. */
+.ov-stagewrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ov-stage { position: relative; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 12px; overflow: hidden; display: flex; min-height: 260px; }
+.ov-stage .ov-tile { flex: 1; display: flex; min-width: 0; min-height: 0; }
+.ov-stage .ov-tile.m3d { flex-direction: column; }
+.ov-stage .ov-tile.m3d .m3d-host { flex: 1; aspect-ratio: auto; min-height: 0; width: 100%; }
+.ov-stage .ov-tile img { width: 100%; height: 100%; object-fit: contain; object-position: center;
+  background: var(--media-bg); display: block; }
+/* A camera on the stage is a contained image (not the full-bleed 3D scene): pin it to the left so
+   it reads from the edge, and leave room on the right for the floating column (set per layout). */
+.ov-stage.cam .ov-tile img { object-position: left center; }
+/* The joints UI on the stage: a scrolling panel, not a media surface. Give the stage a panel
+   background and let the body scroll inside it. */
+.ov-stage.joints { background: var(--panel); display: block; overflow: auto; }
+.ov-tile-joints { display: block; width: 100%; padding: 16px 18px; }
+.ov-tile-joints .page-head { margin-bottom: 14px; }
+/* On the stage the joints UI is far narrower than its own page (the floating column eats the
+   right edge), so a 440px chart column would crush the slider tracks. Stack chart over list and
+   give the list the full width, the way the narrow-screen layout does. */
+.ov-tile-joints .joints-wrap { grid-template-columns: minmax(0, 1fr); }
+.ov-tile-joints .chart-panel { order: -1; position: static; padding: 8px 12px; }
+.ov-tile-joints .chart-panel h3 { margin-bottom: 4px; }
+.ov-tile-joints #chart { height: 88px; }
+/* Caption floats over the stage, naming the source (and, for 3D, how to drive it). */
+.ov-stage-cap { position: absolute; left: 12px; bottom: 10px; display: flex; align-items: baseline;
+  gap: 8px; padding: 4px 10px; border-radius: 8px; font-size: 13px; pointer-events: none;
+  background: color-mix(in srgb, var(--panel) 72%, transparent); backdrop-filter: blur(4px); }
+.ov-stage-cap .muted { font-size: 12px; }
+/* Rail of thumbnails: each a button that promotes its source onto the stage. */
+.ov-rail { display: flex; gap: 8px; }
+.ov-rail.empty { display: none; }
+/* Right side of the stage: camera rail on top, the merged base-attitude + parts panel below. */
+.ov-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* The merged panel is the entry to the Joints page (its nav item is hidden): show it as clickable
+   and lift it slightly on hover. */
+.ov-info { cursor: pointer; }
+.ov-info:hover { border-color: var(--line-strong); }
+.ov-info .ov-info-sub { margin: 12px 0 8px; color: var(--muted); font-size: 12px;
+  text-transform: uppercase; letter-spacing: .04em; }
+/* Part chips: buttons that switch the mini chart; the chosen one is outlined. */
+.ov-info button.part { font: inherit; color: inherit; text-align: left; cursor: pointer;
+  border: 1px solid transparent; min-width: 0; }
+.ov-info button.part:hover { border-color: var(--line-strong); }
+.ov-info button.part.on { border-color: var(--accent); }
+.ov-info button.part b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ov-info button.part .muted { font-size: 11px; flex: none; }
+@media (min-width: 1101px) { .ov-info button.part { padding: 5px 8px; gap: 4px; } }
+/* Home charts: one small chart per joint group (.ov-ch: title, canvas, 2-column legend), plus
+   the base-attitude history (#ov-att, its legend being the swatches in #ov-rpy). With a chip
+   chosen only that group's chart shows, taller (.big). Values use tabular digits. */
+.ov-charts { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.ov-ch canvas { display: block; width: 100%; height: 56px; border-radius: 6px; background: var(--panel2); }
+.ov-ch.big canvas { height: 120px; }
+.ov-ch-h { font-size: 11px; font-weight: 600; margin-bottom: 3px; }
+.ov-att { margin-top: 8px; }
+.ov-lg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6px; margin-top: 4px; }
+.ov-lg-i { display: flex; align-items: center; gap: 3px; min-width: 0; padding: 1px 0; border: 0;
+  border-radius: 4px; background: none; font: inherit; font-size: 11px; line-height: 1.35;
+  color: var(--text); text-align: left; cursor: pointer; }
+.ov-lg-i:hover { background: var(--panel2); }
+.ov-lg-i.dim { opacity: .45; }
+.ov-lg-i .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-lg-i .v, .ov-rpy b { font-variant-numeric: tabular-nums; white-space: pre; }
+.ov-lg-i .v { flex: none; color: var(--muted); font-size: 10px; }
+.ov-sw { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px;
+  vertical-align: 0; }
+.ov-lg-i .ov-sw { margin-right: 0; }
+.ov-rpy b { text-align: right; }
+.ov-chart-cap { font-size: 11px; margin-top: 6px; }
+/* A camera view with no frame yet: the note sits over the media background instead of a black
+   box. The <img> stays in place (it is what fires load) but is hidden until it shows a frame. */
+.camview { position: relative; display: flex; width: 100%; height: 100%; min-height: 0; }
+.cam .camview { height: auto; min-height: 80px; }
+.camview.nofeed img { visibility: hidden; }
+.cam .camview.nofeed { aspect-ratio: 4 / 3; border-radius: 8px; background: var(--media-bg); }
+.cam-wait { display: none; position: absolute; inset: 0; flex-direction: column; align-items: center;
+  justify-content: center; gap: 2px; padding: 8px; text-align: center; color: var(--muted);
+  font-size: 12px; background: var(--media-bg); pointer-events: none; }
+.camview.nofeed .cam-wait { display: flex; }
+.cam-wait b { color: var(--text); font-weight: 600; }
+.ov-thumb .cam-wait { font-size: 10px; padding: 4px 4px 18px; }
+.ov-thumb .cam-wait span { display: none; }
+.ov-thumb { position: relative; padding: 0; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--media-bg); overflow: hidden; cursor: pointer; display: block; }
+.ov-thumb:hover { border-color: var(--line-strong); }
+.ov-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ov-thumb .ov-tile { width: 100%; height: 100%; display: flex; }
+.ov-thumb .ov-tile.m3d .m3d-host { width: 100%; height: 100%; aspect-ratio: auto; min-height: 0; }
+.ov-thumb .ov-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ov-thumb-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; font-size: 11px;
+  color: #fff; text-align: left; background: linear-gradient(transparent, rgba(0,0,0,.55)); }
+/* Desktop: the stage fills the width; a right column holds the camera rail then the info panel. */
+@media (min-width: 1101px) {
+  #page-overview .grid-ov { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  /* Stage grows to fill the region; the right column is a fixed-width strip beside it. */
+  .ov-stagewrap { flex-direction: row; gap: 10px; min-height: 0; }
+  .ov-stage { flex: 1; min-height: 420px; }
+  .ov-side { width: 220px; flex: none; min-height: 0; }
+  .ov-rail { flex-direction: column; overflow-y: auto; flex: none; }
+  .ov-rail .ov-thumb { width: 100%; aspect-ratio: 16 / 9; flex: none; }
+  /* The merged info panel: compact text so attitude + parts fit without the panel ballooning. */
+  .ov-info { flex: none; padding: 10px 14px; font-size: 13px; line-height: 1.4; }
+  .ov-info h3 { margin-bottom: 6px; }
+  .ov-info .kv { gap: 3px 12px; }
+  .ov-info .attitude { gap: 14px; }
+  .ov-info #horizon { width: 72px; height: 72px; }
+  .ov-info .parts { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+  .ov-info .part { padding: 5px 9px; gap: 8px; font-size: 13px; }
+}
+/* Desktop window tall enough: the stage becomes the base layer — it fills the whole area to the
+   right of the side nav, edge to edge, below a slim header. The info column and the thumbnail
+   rail float on top of it (presenter style). A shorter window keeps the boxed layout above. */
+@media (min-width: 1101px) and (min-height: 640px) {
+  #page-overview.active { display: block; position: relative; height: 100%; }
+  /* Cancel main's padding so the stage reaches the nav border and the window edges. */
+  main:has(#page-overview.active) { padding: 0; }
+  /* The stage is the base layer, filling the WHOLE region — including behind the header. */
+  #page-overview .grid-ov { position: absolute; inset: 0; display: block; }
+  .ov-stagewrap { position: absolute; inset: 0; display: block; overflow: hidden; }
+  .ov-stage { position: absolute; inset: 0; min-height: 0; border: 0; border-radius: 0; }
+  /* Title + Hold/Reset float across the top of the stage, over a slim scrim for legibility.
+     Direct child only: the joints UI moved onto the stage has its own .page-head, which must stay
+     in normal flow. */
+  #page-overview > .page-head { position: absolute; top: 0; left: 0; right: 0; z-index: 4; margin: 0;
+    padding: 14px 20px; background: linear-gradient(var(--panel), transparent); }
+  /* The right column (camera rail + merged info panel) floats at the right, under the header, on
+     an elevation shadow so it reads as an overlay above the base-layer stage. */
+  .ov-side { position: absolute; top: 64px; right: 16px; bottom: 16px; width: 272px; z-index: 3;
+    overflow-y: auto; }
+  .ov-rail { flex: none; }
+  .ov-rail .ov-thumb, .ov-info { box-shadow: 0 6px 20px var(--shadow-lg); }
+  /* A camera on the stage: left-aligned and padded on the right so the full image clears the
+     floating column (272px wide at right:16px) instead of sliding under it. */
+  .ov-stage.cam .ov-tile img { padding-right: 304px; }
+  /* Joints on the stage: a scrolling panel filling the region, leaving room on the right for the
+     floating column (272px at right:16px) and below the floating header so nothing is covered. */
+  .ov-stage.joints { padding-top: 56px; }
+  .ov-stage.joints .ov-tile-joints { padding-right: 304px; }
+  /* Keep the stage caption clear of the floating rail. */
+  .ov-stage-cap { left: 16px; bottom: 16px; }
+  /* The 3D view's own reset-view button sits top-right by default, where the floating header's
+     Hold/Reset now are. On the full-bleed stage move it to the bottom, and keep it left of the
+     floating right column (304px, the same reserve the camera/joints layouts leave): at right:16px
+     it sat under the info panel and, being raised, swallowed clicks there — the panel only
+     responded once another source took the stage and moved this button off. */
+  .ov-stage .m3d-reset { top: auto; bottom: 16px; right: 304px; z-index: 4; }
+}
+/* Narrow: the stage (full width), then the rail as a strip, then the info panel below it. */
+@media (max-width: 1100px) {
+  .ov-stagewrap { grid-column: 1 / -1; }
+  .ov-stage { aspect-ratio: 4 / 3; max-height: 62vh; min-height: 0; }
+  .ov-rail { flex-direction: row; overflow-x: auto; }
+  .ov-rail .ov-thumb { width: 132px; aspect-ratio: 16 / 9; flex: none; }
+}
+.skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.skill { display: flex; flex-direction: column; gap: 10px; }
+.skill .req { font-size: 12px; color: var(--warn); }
+.skill .field { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: center; font-size: 13px; }
+.skill .out { font-size: 12px; color: var(--muted); white-space: pre-wrap; }
+.events { width: 100%; border-collapse: collapse; font-size: 13px; }
+.events th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.events td { padding: 6px 8px; border-bottom: 1px solid var(--row-line); }
+.ev-refused, .ev-preempted { color: var(--danger); } .ev-busy { color: var(--warn); }
+
+/* ---------------------------------------------------------------- dialogs, toasts, e-stop */
+dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text);
+  padding: 0; width: 520px; max-width: 92vw; }
+dialog::backdrop { background: var(--backdrop); }
+.dlg { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.mode-opt { border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px; }
+.mode-opt input { display: none; }
+.mode-opt span { font-size: 12px; color: var(--muted); }
+.mode-opt.sim:has(input:checked) { border-color: var(--sim); background: color-mix(in srgb, var(--sim) 8%, transparent); }
+.mode-opt.view:has(input:checked) { border-color: var(--view); background: color-mix(in srgb, var(--view) 8%, transparent); }
+.mode-opt.control:has(input:checked) { border-color: var(--ctl); background: color-mix(in srgb, var(--ctl) 8%, transparent); }
+.mode-opt.disabled { opacity: .35; pointer-events: none; cursor: not-allowed; }
+.dc-note { margin: 0; font-size: 12px; }
+.dc-note:empty { display: none; }
+.real-only { display: none; flex-direction: column; gap: 8px; }
+.real-only.show { display: flex; }
+.real-only label { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 8px; }
+.warn { margin: 0; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--warn) 10%, transparent); color: var(--warn); font-size: 13px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.toasts { position: fixed; right: 18px; bottom: 44px; display: flex; flex-direction: column; gap: 8px; z-index: 20; }
+.toast { padding: 10px 14px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--line);
+  max-width: 420px; box-shadow: 0 6px 20px var(--shadow); }
+.toast.err { border-color: var(--danger); }
+.estop-veil { position: fixed; inset: 0; display: none; place-items: center; z-index: 15;
+  box-shadow: inset 0 0 0 6px var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent); pointer-events: none; }
+.estop-veil.show { display: grid; }
+.estop-veil > div { pointer-events: auto; background: var(--panel); border: 1px solid var(--danger);
+  border-radius: 14px; padding: 22px 26px; text-align: center; max-width: 380px; }
+.estop-veil b { color: var(--danger); font-size: 18px; }
+body.estopped .topbar { box-shadow: inset 0 -3px 0 var(--danger); }
+
+/* ---------------------------------------------------------------- phone-only pieces, hidden on desktop */
+.sidenav a i, .fold, .connect-current { display: none; }
+.sidenav a { gap: 8px; }
+.sidenav a span { flex: 1; }
+
+/* ---------------------------------------------------------------- phone (and narrow windows) */
+@media (max-width: 760px) {
+  :root { --tab: 64px; --safe-b: env(safe-area-inset-bottom, 0px); }
+  html, body { font-size: 15px; }
+  h1 { font-size: 18px; }
+
+  /* Top bar: robot name (tap to switch), mode, take / give back control. */
+  /* Above the tab bar, so the e-stop (a child of the top bar) is drawn over it. */
+  .topbar { z-index: 26; height: 52px; gap: 8px; padding: 0 10px; padding-top: env(safe-area-inset-top, 0px); }
+  #lease-text, .menu-wrap, .tb-sep, #connect-menu, .robot-pill .caret { display: none !important; }
+  /* One row, every item 34 px tall: logo, robot pill (name shrinks with an ellipsis, the mode
+     tag never wraps), control switch. */
+  .brand img { width: 34px; height: 34px; border-radius: 8px; }
+  .lease-short { display: inline; }
+  .robot-pill { min-width: 0; flex: 1; height: 34px; padding: 0 6px 0 12px; cursor: pointer; }
+  #robot-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .mode-tag { flex: none; white-space: nowrap; line-height: 20px; padding: 0 8px; }
+  .topbar > .spacer { display: none; }
+  /* Language / theme toggles stay on phones, a little narrower so the row still fits 320 px. */
+  .tb-toggle { height: 34px; min-width: 30px; padding: 0 5px; font-size: 12px; }
+
+  /* Tab bar: seven equal cells, six tabs then the e-stop at the right end, so every gap is
+     the same and the e-stop sits in its own cell without touching a tab. */
+  .sidenav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; width: auto;
+    height: calc(var(--tab) + var(--safe-b)); padding: 6px 4px var(--safe-b);
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: stretch; gap: 0;
+    border-right: 0; border-top: 1px solid var(--line); }
+  .nav-group { display: none; }
+  .sidenav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    margin: 0 3px; padding: 0; border-radius: 10px; font-size: 11px; line-height: 1; }
+  .sidenav a i { display: block; width: 22px; height: 22px; }
+  .sidenav a svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8;
+    stroke-linejoin: round; stroke-linecap: round; }
+  .sidenav a span { flex: none; white-space: nowrap; }
+  .sidenav a:not(.active) { color: var(--muted); }
+  .sidenav a.active { background: none; color: var(--accent); }
+  .sidenav a.active i { background: color-mix(in srgb, var(--accent) 13%, transparent); border-radius: 99px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 13%, transparent); }
+
+  /* E-stop: centred in the tab bar's last cell, level with the tabs' icon-and-label block,
+     on every page and at any scroll; within thumb reach. Cell = (100% - 8 px padding) / 7;
+     the bar's content box is --tab minus 7 px (6 px padding, 1 px border). --es is 50 px, or
+     the cell minus 2 px on a narrow phone (42 px on 320 px). */
+  .estop { --es: min(50px, calc((100vw - 8px) / 7 - 2px));
+    position: fixed; z-index: 30; transform: translateX(-50%);
+    left: calc(100% - 4px - (100% - 8px) / 14);
+    bottom: calc(var(--safe-b) + (var(--tab) - 7px - var(--es)) / 2);
+    width: var(--es); height: var(--es); padding: 0; border-radius: 50%; flex-direction: column; justify-content: center;
+    gap: 2px; font-size: 12px; line-height: 1; box-shadow: none; }
+  .estop-ring { width: 16px; height: 16px; border-width: 2px; }
+  body:not(.has-session) .estop { display: none; }
+  body:not(.has-session) .sidenav { display: none; }
+  main { height: 100%; padding: 14px 12px calc(var(--tab) + var(--safe-b) + 40px); }
+  body:not(.has-session) main { padding-bottom: 40px; }
+
+  /* Status bar: only a loop error, as a thin strip above the tab bar. */
+  .statusbar { position: fixed; left: 0; right: 0; bottom: calc(var(--tab) + var(--safe-b)); z-index: 24; height: auto;
+    padding: 4px 12px; border-top: 0; background: var(--danger-bg); display: none; }
+  .statusbar #sb-conn, .statusbar #sb-hz, .statusbar .spacer { display: none; }
+  .statusbar .err { max-width: none; white-space: normal; }
+  body.has-error .statusbar, body.has-session.ws-stall .statusbar { display: flex; }
+  .statusbar #sb-lat, .statusbar #sb-alerts { display: none !important; }
+
+  /* Pages: one column. */
+  .page-head.row { flex-wrap: wrap; }
+  .page-head.row h1 { flex: 1 0 100%; }
+  .page-head.row > .spacer { display: none; }
+  .page-head.row .btn { height: 38px; }
+  #joint-search { flex: 1 0 100%; order: 5; }
+  .grid-ov, .joints-wrap { grid-template-columns: minmax(0, 1fr); }
+  .span2 { grid-column: auto; }
+  .connect-current { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 14px;
+    border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
+  .connect-current:empty { display: none; }
+  .connect-current b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .filters { flex-wrap: wrap; }
+  .filters input { width: 100%; }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .card { padding: 12px; }
+  .cams, .skills { grid-template-columns: minmax(0, 1fr); }
+  .skill .field { grid-template-columns: 1fr; gap: 4px; }
+  .scroll-x { overflow-x: auto; }
+  .events { min-width: 560px; }
+  .attitude { justify-content: flex-start; }
+
+  /* Joints: chart on top and foldable; each row is name + values, then a full-width slider. */
+  .chart-panel { order: -1; position: static; padding: 10px 12px; }
+  .chart-panel h3 { display: flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
+  .chart-panel .fold { display: inline; margin-left: auto; transition: transform .15s; }
+  .chart-panel.folded .fold { transform: rotate(-90deg); }
+  .chart-panel.folded #chart, .chart-panel.folded .legend { display: none; }
+  #chart { height: 150px; margin-top: 8px; }
+  .jrow { grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 10px; padding: 8px 6px; }
+  .jhead { display: none; }
+  .jrow .track { grid-column: 1 / -1; grid-row: 2; height: 40px; }
+  .jrow .vel { display: none; }
+  .track .unknown { top: 1px; }
+  .track .bar { top: 18px; height: 5px; }
+  .track .meas { top: 10px; height: 21px; width: 4px; }
+  /* Horizontal drags move the slider; vertical swipes still scroll the list. */
+  .track input[type=range] { touch-action: pan-y; }
+  .track input[type=range]::-webkit-slider-runnable-track { height: 40px; }
+  .track input[type=range]::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: 7px; }
+  .track input[type=range]::-moz-range-thumb { width: 24px; height: 24px; }
+
+  /* Dialogs and toasts. */
+  dialog { max-height: 88vh; overflow: auto; }
+  .dlg { padding: 18px; }
+  .modes { grid-template-columns: minmax(0, 1fr); }
+  .dlg-actions .btn { height: 40px; flex: 1; }
+  .toasts { left: 12px; right: 12px; bottom: calc(var(--tab) + var(--safe-b) + 30px); }
+  .toast { max-width: none; }
+  .estop-veil > div { margin: 0 16px; }
+}
+
+/* ---------------------------------------------------------------- tablet / narrow desktop window */
+@media (max-width: 1100px) and (min-width: 761px) {
+  .grid-ov { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .joints-wrap { grid-template-columns: minmax(0, 1fr); }
+  .chart-panel { order: -1; position: static; }
+  #chart { height: 160px; }
+  .sidenav { width: 150px; }
+  .page-head.row { flex-wrap: wrap; }
+  .page-head.row h1 { flex: 1 0 100%; }
+  #joint-search { flex: 1 1 200px; }
+}
+.kv > span, .kv .k { white-space: nowrap; }
+
+/* ---------------------------------------------------------------- accounts */
+#user-wrap, .account-row { display: none; }
+body.accounts #user-wrap { display: block; }
+body:not(.admin) #mi-users, body:not(.admin) #btn-users2 { display: none; }
+#btn-user .caret { display: inline; }
+.login { display: none; position: fixed; inset: 0; z-index: 50; background: var(--bg);
+  place-items: center; padding: 16px; overflow: auto; }
+body.need-login .login { display: grid; }
+.login-box { width: 340px; max-width: 100%; display: flex; flex-direction: column; gap: 12px; padding: 24px; }
+.login-box img { align-self: center; border-radius: 10px; }
+/* Language / theme on the login page (it covers the top bar): top right, level with the logo. */
+.login-box { position: relative; }
+.login-toggles { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
+.login-toggles .tb-toggle { height: 30px; min-width: 32px; padding: 0 6px; font-size: 12px; }
+.login-box .seg { align-self: stretch; display: flex; }
+.login-box .seg button { flex: 1; height: 34px; }
+.login-box input { width: 100%; height: 38px; }
+.login-box .btn { height: 38px; }
+.login-box p { margin: 0; font-size: 13px; }
+.login-err { color: var(--danger); min-height: 1em; }
+#login-setup { display: none; }
+.login.first #login-setup { display: block; }
+.users-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.tag-wait { color: var(--warn); }
+@media (max-width: 760px) {
+  body.accounts .account-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .account-row b { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .login-box input, .login-box .btn { height: 44px; font-size: 16px; }
+  /* Users table: fits the screen without scrolling, so 批准 / 删除 stay in view. */
+  .events.users-table { min-width: 0; }
+  .users-table .col-time { display: none; }
+  .users-table td, .users-table th { padding: 8px 6px; }
+}
+
+/* ---------------------------------------------------------------- data */
+/* The list above, the visualizer (an iframe, it wants the full width) below. */
+.data-wrap { display: flex; flex-direction: column; gap: 14px; }
+.data-list { padding: 6px 8px; max-height: 260px; overflow: auto; }
+.data-list .empty[hidden], .data-view .empty[hidden] { display: none; }
+.data-list tr[data-ds] { cursor: pointer; }
+.data-list tr[data-ds]:hover td { background: var(--panel2); }
+.data-list tr.on td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.data-list tr.on td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.data-list td .muted { font-size: 12px; margin-top: 2px; }
+.data-list .num { text-align: right; font-variant-numeric: tabular-nums; }
+.qc { font-size: 12px; padding: 1px 8px; border-radius: 99px; white-space: nowrap; color: var(--muted);
+  background: var(--panel2); }
+.qc.qc-pass { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.qc.qc-fail { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.data-view { padding: 0; overflow: hidden; }
+.data-view-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.data-view-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#data-frame { display: block; width: 100%; height: max(560px, calc(100vh - 230px)); border: 0; background: var(--bg); }
+.data-view.off .data-view-head, .data-view.off #data-frame { display: none; }
+/* The phone tab bar has a cell per robot page; the Data page opens by link (#data) there. */
+@media (max-width: 760px) {
+  .sidenav a.nav-data { display: none; }
+  #data-frame { height: calc(100vh - 200px); }
+}
+
+/* ---------------------------------------------------------------- monitor */
+.grid-mon { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.grid-mon > .panel { scroll-margin-top: 90px; }
+.grid-mon h4 { font-size: 12px; font-weight: 500; color: var(--muted); margin: 14px 0 6px; }
+.grid-mon h4 .muted { font-weight: 400; margin-left: 6px; }
+/* Sticky under main's top padding (22 px), so it stays in view while the sections scroll. */
+.mon-alerts { margin-bottom: 14px; display: flex; gap: 18px; align-items: flex-start; padding: 10px 16px;
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent); position: sticky; top: -22px; z-index: 3; }
+.mon-alerts.red { border-color: var(--danger); background: var(--danger-bg); }
+.mon-alerts.ok { border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.al-counts { display: flex; gap: 12px; flex: none; }
+.al-list { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.al { display: inline-flex; align-items: center; gap: 7px; }
+a.al { cursor: pointer; overflow-wrap: anywhere; }
+a.al:hover { text-decoration: underline; }
+.al.red { color: var(--danger); } .al.yellow { color: var(--warn); } .al.green { color: var(--ok); }
+.bad { color: var(--danger); } .warnc { color: var(--warn); } .okc { color: var(--ok); }
+/* The facts box spans the full Info-page width; lay its label/value pairs across the row (not one
+   narrow left column) so it uses the width and stays short. More pairs per row as width allows. */
+#ov-facts .kv { grid-template-columns: auto minmax(0, 1fr); column-gap: 28px; }
+@media (min-width: 720px) { #ov-facts .kv { grid-template-columns: repeat(2, auto minmax(140px, 1fr)); } }
+@media (min-width: 1100px) { #ov-facts .kv { grid-template-columns: repeat(3, auto minmax(140px, 1fr)); } }
+#ov-facts .kv b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.kv b.wrap { white-space: normal; overflow-wrap: anywhere; font-weight: 500; }
+.mon-gap { margin-top: 14px; }
+.mon-table td.num, .mon-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+/* Link section: fixed column widths and fixed-width number boxes (units outside), so ~20
+   refreshes a second only change digits, never positions. */
+.mon-table { table-layout: fixed; min-width: 460px; }
+.mon-table .c-age, .mon-table .c-lim { width: 96px; }
+.mon-table .c-hz { width: 84px; } .mon-table .c-seq { width: 96px; }
+.mon-table td, .mon-table th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mon-n { display: inline-block; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mon-n.w4 { min-width: 4ch; } .mon-n.w5 { min-width: 5ch; } .mon-n.w8 { min-width: 8ch; }
+.mon-kv .mon-n { margin: 0 .25em; } .mon-kv b > .mon-n:first-child { margin-left: 0; }
+.mon-kv .u, .mon-table .u { margin-left: .3em; color: var(--muted); font-weight: 400; }
+.mon-kv b { font-weight: 500; } .mon-kv [hidden] { display: none; }
+.temps { display: flex; flex-direction: column; gap: 4px; }
+.temps .btn { align-self: flex-start; margin-top: 4px; }
+.trow { display: grid; grid-template-columns: 150px minmax(0, 1fr) 60px; gap: 10px; align-items: center; font-size: 13px; }
+.trow .tn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.trow .num { text-align: right; font-variant-numeric: tabular-nums; }
+.tbar { height: 8px; border-radius: 4px; background: var(--panel2); overflow: hidden; }
+.tbar i { display: block; height: 100%; background: var(--muted); border-radius: 4px; }
+.trow.okc .tbar i { background: var(--ok); } .trow.warnc .tbar i { background: var(--warn); }
+.trow.bad .tbar i { background: var(--danger); }
+.mon-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.mon-cols h4:first-child { margin-top: 0; }
+.mon-raw summary { cursor: pointer; color: var(--muted); user-select: none; }
+.mon-raw pre { margin: 10px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere;
+  max-height: 420px; overflow: auto; }
+/* Alert count on the monitor tab. */
+.sidenav a[data-alerts]::after { content: attr(data-alerts); font-size: 11px; line-height: 16px; min-width: 16px;
+  padding: 0 4px; border-radius: 99px; text-align: center; background: var(--warn); color: var(--on-warn); }
+.sidenav a.alert-red[data-alerts]::after { background: var(--danger); color: var(--on-accent); }
+@media (max-width: 1100px) {
+  .grid-mon { grid-template-columns: minmax(0, 1fr); }
+  .mon-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .sidenav a[data-alerts] { position: relative; }
+  .sidenav a[data-alerts]::after { position: absolute; top: 2px; left: calc(50% + 6px); }
+  .mon-alerts { top: -14px; }
+  .grid-mon > .panel { scroll-margin-top: 120px; }
+}
+@media (max-width: 600px) {
+  .mon-alerts { flex-direction: column; gap: 6px; padding: 8px 12px; }
+  .mon-cols { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .mon-cols h4:first-child { margin-top: 14px; }
+  .trow { grid-template-columns: minmax(0, 110px) minmax(0, 1fr) 52px; gap: 8px; }
+  .mon-table { min-width: 0; }
+}

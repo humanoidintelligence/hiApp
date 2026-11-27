@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171b21">
+  <title>hiApp</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/img/favicon-192.png">
+  <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="hiApp">
+  <!-- Sets <html lang> and data-theme before the style sheet loads, so nothing flashes. -->
+  <script src="/static/i18n.js"></script>
+  <!-- The 3D model view imports three.js on first use (vendored, works offline). -->
+  <script type="importmap">{"imports": {"three": "/static/vendor/three/three.module.min.js"}}</script>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar" id="topbar">
+    <div class="brand"><img src="/static/img/logo.png" alt="hiApp" title="hiApp" width="30" height="30"></div>
+    <!-- Connection control: no robot -> the picker; with a robot (desktop) a menu (switch /
+         disconnect). On a phone the menu is hidden and the pill taps through to the picker. -->
+    <div class="pill-wrap" id="connect-wrap">
+      <div class="robot-pill" id="robot-pill" role="button" aria-haspopup="menu" data-i18n-title="top.switch_robot">
+        <span class="dot"></span><span id="robot-name"></span>
+        <span class="mode-tag" id="mode-tag"></span>
+        <span class="caret">▾</span>
+      </div>
+      <div class="menu" id="connect-menu" role="menu">
+        <button role="menuitem" id="mi-switch" data-i18n="top.switch_robot">Switch robot</button>
+        <button role="menuitem" id="mi-disconnect" class="danger" data-i18n="top.disconnect">Disconnect</button>
+      </div>
+    </div>
+    <!-- Control: one switch that shows and changes who commands the robot. Sits on the left,
+         next to the robot it controls. -->
+    <button class="lease" id="btn-claim" role="switch" aria-checked="false" data-i18n-title="lease.title">
+      <span id="lease-text"></span><span class="lease-short" data-i18n="lease.short">Control</span>
+      <span class="switch"><span class="knob"></span></span>
+    </button>
+    <div class="spacer"></div>
+    <!-- Health readout: battery, max joint temperature, robot state. Each a chip matching the
+         language/theme buttons. Read-only; shown only with a session. Joint faults fold into the
+         state (it turns red and names them). -->
+    <div class="tb-health" id="tb-health">
+      <span class="tbh" id="tbh-battery" data-i18n-title="h.battery">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="15" height="8" rx="2"/><path d="M21 11v2"/><path d="M6 11v2"/></svg><b></b></span>
+      <span class="tbh" id="tbh-temp" data-i18n-title="h.max_temp">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14V5a2 2 0 0 0-4 0v9a3.5 3.5 0 1 0 4 0z"/></svg><b></b></span>
+      <span class="tbh" id="tbh-state" data-i18n-title="h.robot_state">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><b></b></span>
+    </div>
+    <span class="tb-sep"></span>
+    <!-- Account: shown when the server asks for logins; a menu with user admin and logout. -->
+    <div class="menu-wrap" id="user-wrap">
+      <button class="btn small nav-connect" id="btn-user" aria-haspopup="menu"><span id="user-name"></span><span class="caret">▾</span></button>
+      <div class="menu" id="user-menu" role="menu">
+        <button role="menuitem" id="mi-users" data-i18n="users.title">Users</button>
+        <button role="menuitem" id="mi-logout" data-i18n="top.logout">Log out</button>
+      </div>
+    </div>
+    <!-- Language and theme: each label names what a click switches to. Outside .menu-wrap and
+         .tb-sep so a phone shows them too. -->
+    <button class="tb-toggle" id="btn-lang" type="button"></button>
+    <button class="tb-toggle" id="btn-theme" type="button"></button>
+    <button class="estop" id="btn-estop" data-i18n-title="estop.title">
+      <span class="estop-ring"></span><span data-i18n="estop.label">E-stop</span>
+    </button>
+  </header>
+
+  <div class="layout">
+    <nav class="sidenav" id="sidenav">
+      <div class="nav-group" data-i18n="nav.robot">Robot</div>
+      <a data-page="overview" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></i><span data-i18n="nav.overview">Overview</span></a>
+      <a data-page="info" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none"/></svg></i><span data-i18n="nav.info">Info</span></a>
+      <a data-page="cameras" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i><span data-i18n="nav.cameras">Cameras</span></a>
+      <a data-page="joints" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="17" r="2"/></svg></i><span data-i18n="nav.joints">Joints</span></a>
+      <a data-page="skills" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg></i><span data-i18n="nav.skills">Skills</span></a>
+      <a data-page="log" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h11M8 12h11M8 18h11"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></i><span data-i18n="nav.log">Log</span></a>
+    </nav>
+
+    <main id="main">
+      <!-- Connect page -->
+      <section class="page active" id="page-connect">
+        <div class="page-head">
+          <div class="connect-current" id="connect-current"></div>
+          <div class="account-row" id="account-row"><span class="muted" data-i18n="connect.logged_in">Logged in as</span><b id="account-name"></b>
+            <button class="btn small" id="btn-users2" data-i18n="users.title">Users</button>
+            <button class="btn small" id="btn-logout2" data-i18n="top.logout_short">Log out</button></div>
+          <h1 data-i18n="connect.title">Choose a robot</h1>
+          <p class="muted" data-i18n="connect.intro"></p>
+        </div>
+        <div class="filters">
+          <input id="config-search" data-i18n-placeholder="connect.search" autocomplete="off">
+          <div class="seg" id="kind-filter">
+            <button data-kind="" class="on" data-i18n="connect.all">All</button>
+            <button data-kind="humanoid" data-i18n="kind.humanoid">Humanoid</button>
+            <button data-kind="arm" data-i18n="kind.arm">Arm</button>
+          </div>
+        </div>
+        <div class="cards" id="config-cards"></div>
+      </section>
+
+      <!-- Overview -->
+      <section class="page" id="page-overview">
+        <div class="page-head row">
+          <h1 id="ov-title">Overview</h1>
+          <div class="spacer"></div>
+          <button class="btn" id="btn-hold" data-control data-i18n="ov.hold">Hold</button>
+          <button class="btn" id="btn-reset" data-i18n="ov.reset">Reset</button>
+        </div>
+        <!-- Desktop: a narrow left info column (robot, base attitude, parts stacked) and a wide
+             media region. The region is a Zoom-style stage + rail: the active source fills the
+             big stage, every other source is a thumbnail in the right rail; clicking a thumbnail
+             swaps it onto the stage. The 3D model and the camera tiles are built in app.js so they
+             can move between stage and rail (the 3D canvas and MJPEG streams survive the move).
+             Narrower windows: the left panels stack, then the stage, then the rail as a strip. -->
+        <div class="grid-ov">
+          <div class="ov-stagewrap">
+            <div class="ov-stage" id="ov-stage"></div>
+            <!-- Right side: the camera rail on top, then one merged panel holding base attitude
+                 and parts below it. Both float over the full-bleed stage on wide windows. -->
+            <div class="ov-side">
+              <div class="ov-rail" id="ov-rail"></div>
+              <div class="panel ov-info">
+                <h3 data-i18n="ov.attitude">Base attitude</h3>
+                <div class="attitude">
+                  <svg viewBox="-60 -60 120 120" id="horizon"><defs><clipPath id="hc"><circle r="54"/></clipPath></defs>
+                    <g clip-path="url(#hc)"><g id="horizon-g"><rect x="-200" y="-200" width="400" height="200" class="sky"/>
+                    <rect x="-200" y="0" width="400" height="200" class="ground"/><line x1="-200" x2="200" y1="0" y2="0" class="hline"/></g></g>
+                    <circle r="54" class="ring"/><path d="M-26 0h16l4 6 4-6h16" class="plane"/></svg>
+                  <div class="kv ov-rpy" id="ov-rpy"></div>
+                </div>
+                <!-- Roll / pitch / yaw over the last 10 s (degrees); the swatches in #ov-rpy are
+                     its legend. Hidden for a fixed base. Drawn by drawOvChart(). -->
+                <div class="ov-ch ov-att" id="ov-att" hidden>
+                  <div class="ov-ch-h muted" data-i18n="ov.att_cap">Base attitude (°), last 10 s</div><canvas></canvas></div>
+                <h4 class="ov-info-sub" data-i18n="ov.parts">Parts</h4>
+                <div id="ov-parts" class="parts"></div>
+                <!-- One small chart per joint group (built by renderOvParts, drawn by drawOvChart):
+                     joint angles of the last 10 s, each with a legend of live values. -->
+                <div class="ov-charts" id="ov-charts"></div>
+                <div class="muted ov-chart-cap" id="ov-chart-cap"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Info: the robot facts box (full width), then the live monitor (link, health, safety and
+           control, vendor raw data). #ov-facts keeps its id so renderOverview() fills it; the
+           monitor block keeps its mon-* ids. Base attitude + parts live on the home page. -->
+      <section class="page" id="page-info">
+        <div class="page-head"><h1 data-i18n="nav.info">Info</h1></div>
+        <div class="panel" id="ov-facts"></div>
+        <div class="mon-alerts panel" id="mon-alerts"></div>
+        <div class="grid-mon">
+          <div class="panel" id="mon-link"><h3 data-i18n="mon.link">Link</h3><div id="mon-link-body"></div></div>
+          <div class="panel" id="mon-health"><h3 data-i18n="ov.health">Health</h3><div id="mon-health-body"></div></div>
+          <div class="panel span2" id="mon-safety"><h3 data-i18n="mon.safety">Safety and control</h3><div id="mon-safety-body"></div></div>
+          <details class="panel span2 mon-raw" id="mon-raw"><summary data-i18n="mon.raw">Vendor raw data</summary>
+            <pre id="mon-extra"></pre></details>
+        </div>
+      </section>
+
+      <!-- Joints -->
+      <section class="page" id="page-joints">
+        <!-- Wrapped so the whole joints UI can be moved onto the home stage: clicking the home
+             page's base-attitude + parts panel shows it there (its own nav item is hidden). -->
+        <div id="joints-body">
+        <div class="page-head row">
+          <h1 data-i18n="nav.joints">Joints</h1>
+          <span class="muted" id="jt-hint"></span>
+          <div class="spacer"></div>
+          <input id="joint-search" data-i18n-placeholder="jt.filter" autocomplete="off">
+          <button class="btn" id="btn-align" data-control data-i18n-title="jt.align_title" data-i18n="jt.align">Align to current pose</button>
+          <button class="btn" id="btn-zero" data-control data-i18n="jt.zero">Zero</button>
+        </div>
+        <div class="joints-wrap">
+          <div id="joint-groups"></div>
+          <aside class="panel chart-panel">
+            <h3 id="chart-head"><span data-i18n="jt.chart">Live chart</span> <span class="muted" id="chart-name"></span>
+              <span class="fold" aria-hidden="true">▾</span></h3>
+            <canvas id="chart" width="320" height="160"></canvas>
+            <div class="legend"><span class="sw meas"></span><span data-i18n="jt.measured">Measured</span> <span class="sw tgt"></span><span data-i18n="jt.target">Target</span></div>
+          </aside>
+        </div>
+        </div>
+      </section>
+
+      <!-- Cameras -->
+      <section class="page" id="page-cameras">
+        <div class="page-head"><h1 data-i18n="nav.cameras">Cameras</h1></div>
+        <div class="cams" id="cams"></div>
+      </section>
+
+      <!-- Skills -->
+      <section class="page" id="page-skills">
+        <div class="page-head"><h1 data-i18n="nav.skills">Skills</h1>
+          <p class="muted" data-i18n="skill.intro"></p></div>
+        <div class="skills" id="skills"></div>
+      </section>
+
+      <!-- Safety -->
+      <section class="page" id="page-log">
+        <div class="page-head"><h1 data-i18n="nav.log">Log</h1>
+          <p class="muted" data-i18n="log.intro"></p></div>
+        <div class="grid-ov">
+          <div class="panel" id="audit-counts"></div>
+          <div class="panel span2 scroll-x"><table class="events"><thead><tr>
+            <th data-i18n="log.time">Time</th><th data-i18n="log.event">Event</th><th data-i18n="log.who">Who</th><th data-i18n="log.call">Call</th><th data-i18n="log.detail">Detail</th></tr></thead>
+            <tbody id="events"></tbody></table></div>
+        </div>
+      </section>
+
+
+      <!-- Data: recorded datasets, opened in the dataset visualizer -->
+      <section class="page" id="page-data">
+        <div class="page-head row">
+          <h1 data-i18n="nav.data">Data</h1>
+          <span class="muted" id="data-count"></span>
+          <div class="spacer"></div>
+          <button class="btn small" id="btn-data-reload" data-i18n="data.reload">Reload</button>
+        </div>
+        <div class="data-wrap">
+          <div class="panel data-list"><table class="events"><thead><tr>
+            <th data-i18n="data.name">Dataset</th><th data-i18n="data.robot">Robot</th><th class="num" data-i18n="data.frames">Frames</th><th data-i18n="data.qc">Review</th></tr></thead>
+            <tbody id="datasets"></tbody></table>
+            <div class="empty" id="data-empty"></div></div>
+          <div class="panel data-view">
+            <div class="data-view-head"><b id="data-open-name"></b><span class="spacer"></span>
+              <a class="btn small" id="data-newtab" target="_blank" rel="noopener" data-i18n="data.new_tab">Open in a new tab</a></div>
+            <iframe id="data-frame" data-i18n-title="data.viewer"></iframe>
+            <div class="empty" id="data-frame-empty"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Users (admins only) -->
+      <section class="page" id="page-users">
+        <div class="page-head"><h1 data-i18n="users.title">Users</h1>
+          <p class="muted" data-i18n="users.intro"></p></div>
+        <div class="panel"><table class="events users-table"><thead><tr>
+          <th data-i18n="users.name">Username</th><th data-i18n="users.role">Role</th><th data-i18n="users.state">Status</th><th class="col-time" data-i18n="users.created">Registered</th><th></th></tr></thead>
+          <tbody id="users"></tbody></table></div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="statusbar">
+    <span id="sb-conn"></span>
+    <span id="sb-stall" class="err"></span>
+    <span id="sb-hz"></span>
+    <span id="sb-lat"></span>
+    <button id="sb-alerts" class="sb-alerts" data-i18n-title="sb.alerts_title"></button>
+    <span class="spacer"></span>
+    <span id="sb-error" class="err"></span>
+  </footer>
+
+  <!-- Connect dialog -->
+  <dialog id="dlg-connect">
+    <form method="dialog" class="dlg">
+      <h2 id="dc-title">Connect</h2>
+      <p class="muted" id="dc-sub"></p>
+      <div class="modes" id="dc-modes">
+        <label class="mode-opt sim"><input type="radio" name="mode" value="sim" checked>
+          <b data-i18n="mode.sim">Sim</b><span data-i18n="dc.sim_desc"></span></label>
+        <label class="mode-opt view"><input type="radio" name="mode" value="view">
+          <b data-i18n="mode.view"></b><span data-i18n="dc.view_desc"></span></label>
+        <label class="mode-opt control"><input type="radio" name="mode" value="control">
+          <b data-i18n="mode.control"></b><span data-i18n="dc.control_desc"></span></label>
+      </div>
+      <p class="muted dc-note" id="dc-note"></p>
+      <div class="real-only" id="dc-real">
+        <label><span data-i18n="dc.nic">Network interface</span><input name="nic" data-i18n-placeholder="dc.nic_ph"></label>
+        <p class="warn" data-i18n="dc.warn"></p>
+      </div>
+      <div class="dlg-actions">
+        <button value="cancel" class="btn ghost" data-i18n="common.cancel">Cancel</button>
+        <button value="ok" class="btn primary" id="dc-ok" data-i18n="top.connect">Connect</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Confirm dialog (taking control of a real robot, running a skill) -->
+  <dialog id="dlg-confirm">
+    <form method="dialog" class="dlg">
+      <h2 id="cf-title">Confirm</h2>
+      <p id="cf-body"></p>
+      <label class="check"><input type="checkbox" id="cf-check"> <span data-i18n="cf.check"></span></label>
+      <div class="dlg-actions">
+        <button value="cancel" class="btn ghost" data-i18n="common.cancel">Cancel</button>
+        <button value="ok" class="btn danger" id="cf-ok" disabled data-i18n="common.confirm">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Login / register: covers the app until the server says who you are. -->
+  <div class="login" id="login">
+    <form class="login-box panel" id="login-form" autocomplete="on">
+      <div class="login-toggles">
+        <button class="tb-toggle" id="login-lang" type="button"></button>
+        <button class="tb-toggle" id="login-theme" type="button"></button>
+      </div>
+      <img src="/static/img/logo.png" alt="" width="44" height="44">
+      <div class="seg" id="login-tabs">
+        <button type="button" data-tab="login" class="on" data-i18n="login.login">Log in</button>
+        <button type="button" data-tab="register" data-i18n="login.register">Register</button>
+      </div>
+      <p class="muted" id="login-hint"></p>
+      <input name="name" id="login-name" data-i18n-placeholder="login.name" autocomplete="username" required>
+      <input name="password" id="login-password" type="password" data-i18n-placeholder="login.password"
+        autocomplete="current-password" required>
+      <input name="setup" id="login-setup" type="text" data-i18n-placeholder="login.setup" autocomplete="off">
+      <button class="btn primary" id="login-submit" type="submit">Log in</button>
+      <p class="login-err" id="login-err"></p>
+    </form>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+  <div class="estop-veil" id="estop-veil">
+    <div><b data-i18n="veil.title">E-stopped</b><p data-i18n="veil.body"></p>
+      <button class="btn" id="btn-veil-reset" data-i18n="ov.reset">Reset</button></div>
+  </div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

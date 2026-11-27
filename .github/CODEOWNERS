@@ -1,0 +1,10 @@
+# Who reviews changes to each part of hiApp. GitHub requests a review from the
+# owners of every path a pull request touches; the last matching line wins.
+
+# Default: the session, the front end, docs, CI.
+*                                                   @artpli
+
+# Security-sensitive: accounts and login, and the HTTP / WebSocket surface that
+# reaches the robot.
+/src/hiapp/auth.py                                  @artpli
+/src/hiapp/server.py                                @artpli
