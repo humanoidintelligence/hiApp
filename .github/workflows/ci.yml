@@ -16,7 +16,7 @@ permissions:
 env:
   # hiRobot is not on PyPI. This is the version pyproject.toml's lower bound was
   # tested with; raise them together.
-  HIROBOT: "hirobot[sim,camera] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.8"
+  HIROBOT: "hirobot[sim,camera] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.9"
 
 jobs:
   lint:
@@ -32,7 +32,8 @@ jobs:
 
   test:
     name: test (py${{ matrix.python }})
-    runs-on: ubuntu-latest
+    # ubuntu-latest (26.04) has no Python 3.9 build in actions/setup-python.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -52,7 +53,8 @@ jobs:
           python -m pip install --upgrade pip
           # MuJoCo 3.4+ ships no wheels for Python 3.9.
           pip install "$HIROBOT" "mujoco<3.4; python_version < '3.10'"
-          pip install -e ".[camera,dev]"
+          # wbc (hiWBC) installs nothing on Python 3.9; its tests skip there.
+          pip install -e ".[camera,dev,wbc]"
       - run: pip list
       - name: Test
         env:

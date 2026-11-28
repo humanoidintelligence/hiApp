@@ -385,3 +385,133 @@ def test_multi_body_without_world_spec_keeps_the_reason(monkeypatch):
     u = model3d.load("ur5e_dual", [])
     assert isinstance(u, model3d.Unavailable) and u.reason == "multi_body"
     assert "needs a model" in u.detail
+
+
+# A hand: two finger joints one hand joint drives through a joint_map, and a waist joint
+# the body file renames (as H1's torso_joint is the robot's waist_yaw_joint).
+HAND_MJCF = """<mujoco model="hand">
+  <worldbody>
+    <body name="torso" pos="0 0 1">
+      <joint name="torso_joint" type="hinge" axis="0 0 1"/>
+      <geom type="box" size="0.1 0.1 0.1" contype="0" conaffinity="0"/>
+      <body name="f1" pos="0.5 0 0">
+        <joint name="f1_joint" type="hinge" axis="0 1 0"/>
+        <geom type="sphere" size="0.02" pos="0.1 0 0" contype="0" conaffinity="0"/>
+        <body name="f2" pos="0.1 0 0">
+          <joint name="f2_joint" type="hinge" axis="0 1 0"/>
+          <geom type="sphere" size="0.02" pos="0.1 0 0" contype="0" conaffinity="0"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>
+"""
+
+
+def _qpos(m, joint):
+    return float(m._d.qpos[m.m.jnt_qposadr[mujoco.mj_name2id(m.m, mujoco.mjtObj.mjOBJ_JOINT,
+                                                                joint)]])
+
+
+def test_joint_map_drives_several_model_joints(tmp_path):
+    path = tmp_path / "hand.xml"
+    path.write_text(HAND_MJCF)
+    jmap = {"grip": [("f1_joint", -1.7, 1.7), ("f2_joint", 2.0, 0.1)]}
+    m = model3d.Model(str(path), ["torso", "grip"], jmap)
+    assert m.unmatched == []
+    m.pose([0.0, 0.5])
+    # model_q = scale * q + offset, as hiRobot's MuJoCo driver drives them.
+    assert _qpos(m, "f1_joint") == pytest.approx(-1.7 * 0.5 + 1.7)
+    assert _qpos(m, "f2_joint") == pytest.approx(2.0 * 0.5 + 0.1)
+    # A map naming a joint the model lacks leaves its hand joint unmatched; the rest still move.
+    m = model3d.Model(str(path), ["grip"], {"grip": [("f1_joint", 1.0, 0.0), ("gone", 1.0, 0.0)]})
+    assert m.unmatched == ["grip"]
+    m.pose([0.3])
+    assert _qpos(m, "f1_joint") == pytest.approx(0.3)
+
+
+def test_body_joint_renames_apply(tmp_path):
+    # model.joint_names renames torso_joint to waist_yaw_joint, so the robot's waist_yaw is it.
+    path = tmp_path / "hand.xml"
+    path.write_text(HAND_MJCF)
+    body = {"device": "body", "joints": [{"name": "waist_yaw"}],
+            "model": {"mjcf": str(path), "joint_names": {"torso_joint": "waist_yaw_joint"}}}
+    m = model3d.load({"assembly": {"parts": {"body": body}}}, ["waist_yaw"])
+    assert isinstance(m, model3d.Model), m.describe()
+    assert m.unmatched == []
+    rest, turned = m.pose([0.0]), m.pose([np.pi / 2])
+    tip = m.describe()["bodies"].index("f1")
+    np.testing.assert_allclose(rest[tip, :3], [0.5, 0, 1], atol=1e-9)
+    np.testing.assert_allclose(turned[tip, :3], [0, 0.5, 1], atol=1e-9)
+
+
+# A URDF link with a visual mesh (relative path, as the Fourier URDFs have) and a collision
+# cylinder: MuJoCo's URDF reader drops <visual> unless told not to.
+URDF = """<?xml version="1.0"?>
+<robot name="r">
+  <link name="base">
+    <visual><geometry><mesh filename="../meshes/tet.stl"/></geometry></visual>
+    <collision><geometry><cylinder radius="0.05" length="0.2"/></geometry></collision>
+  </link>
+  <joint name="j" type="revolute">
+    <parent link="base"/><child link="arm"/><axis xyz="0 1 0"/>
+    <limit lower="-1" upper="1" effort="1" velocity="1"/>
+  </joint>
+  <link name="arm">
+    <inertial><mass value="1"/><inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><mesh filename="../meshes/tet.stl"/></geometry></visual>
+    <collision><geometry><cylinder radius="0.05" length="0.2"/></geometry></collision>
+  </link>
+</robot>
+"""
+
+
+def test_urdf_draws_its_visual_meshes(tmp_path):
+    (tmp_path / "meshes").mkdir()
+    (tmp_path / "meshes" / "tet.stl").write_bytes(_stl(TET))
+    (tmp_path / "urdf").mkdir()
+    urdf = tmp_path / "urdf" / "r.urdf"
+    urdf.write_text(URDF)
+    body = {"device": "body", "joints": [{"name": "j"}], "model": {"urdf": str(urdf)}}
+    m = model3d.load({"assembly": {"parts": {"body": body}}}, ["j"])
+    assert isinstance(m, model3d.Model), m.describe()
+    d = m.describe()
+    # The visual meshes only: not the collision cylinders, and not both.
+    assert [g["type"] for g in d["geoms"]] == ["mesh"] * len(d["geoms"]) and d["geoms"]
+    assert d["meshes"] >= 1 and d["unmatched_joints"] == []
+
+
+def test_pose_takes_the_base_position(tiny):
+    # A fallen or walking robot: the free joint goes where the observation puts the base.
+    moved = tiny.pose(None, None, [1.0, 2.0, 0.1])
+    np.testing.assert_allclose(moved[0, :3], [1, 2, 0.1], atol=1e-9)
+    np.testing.assert_allclose(moved[2, :3], [1.5, 2, 0.4], atol=1e-9)
+    # No reading (None / NaN, wrong length): the model's own position.
+    rest = tiny.pose(None)
+    for bad in (None, [None, 0.0, 0.0], [np.nan, 0, 0], [1.0, 2.0]):
+        np.testing.assert_allclose(tiny.pose(None, None, bad), rest, atol=1e-12)
+
+
+H1_HAND_MJCF = os.path.expanduser(
+    "~/.cache/hirobot/assets/unitree_ros/robots/h1_description/mjcf/h1_with_hand.xml")
+
+
+@pytest.mark.skipif(not os.path.isfile(H1_HAND_MJCF), reason="H1 hand MJCF not downloaded")
+def test_h1_inspire_fingers_and_waist_move():
+    import hirobot
+
+    names = hirobot.load_embodiment("unitree_h1_inspire").joint_names
+    m = model3d.load("unitree_h1_inspire", names)
+    assert isinstance(m, model3d.Model), m.describe()
+    assert m.unmatched == []
+    bodies = m.describe()["bodies"]
+    rest = m.pose([0.0] * len(names))
+
+    def moved(joint, value):
+        q = [0.0] * len(names)
+        q[names.index(joint)] = value
+        diff = np.abs(m.pose(q) - rest).max(axis=1) > 1e-6
+        return {bodies[i] for i in np.flatnonzero(diff)}
+
+    assert any("index" in b for b in moved("left_hand_index", 0.5))
+    assert "torso_link" in moved("waist_yaw", 0.5)

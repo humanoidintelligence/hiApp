@@ -113,7 +113,7 @@ body.has-session .caret { display: inline; }
   color: var(--text); font: inherit; cursor: pointer; }
 .menu button:hover { background: var(--panel); }
 .menu button.danger { color: var(--danger); }
-.estop { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 18px 0 10px;
+.estop { flex: none; white-space: nowrap; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 18px 0 10px;
   border: 0; border-radius: 99px; background: var(--danger); color: var(--on-accent); font-weight: 700;
   font-size: 15px; cursor: pointer; box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 20%, transparent); }
 .estop:hover { filter: brightness(1.1); }
@@ -131,18 +131,25 @@ body.has-session .caret { display: inline; }
 
 /* ---------------------------------------------------------------- layout */
 .layout { display: flex; height: calc(100% - 56px - 30px); }
-.sidenav { width: 150px; padding: 14px 10px; background: var(--panel); border-right: 1px solid var(--line);
+/* Side nav (wider than a phone): a 64px icon rail, each item its icon with the short label
+   under it. 64px leaves room for 5-6 letter labels at 11px ("Skills"); the group heading is
+   dropped. The phone block turns the same links into the bottom tab bar. */
+.sidenav { width: 64px; flex: none; padding: 8px 6px; background: var(--panel); border-right: 1px solid var(--line);
   display: flex; flex-direction: column; gap: 2px; }
-.sidenav a { padding: 7px 12px; border-radius: 7px; cursor: pointer; color: var(--text); user-select: none;
-  display: flex; justify-content: space-between; align-items: center; }
-.sidenav a:hover:not(.disabled) { background: var(--panel2); }
+.sidenav a { padding: 8px 0; border-radius: 8px; cursor: pointer; color: var(--muted); user-select: none;
+  display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; line-height: 1.2; }
+.sidenav a i { display: block; width: 22px; height: 22px; }
+.sidenav a svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linejoin: round; stroke-linecap: round; }
+.sidenav a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidenav a:hover:not(.disabled) { background: var(--panel2); color: var(--text); }
 .sidenav a.active { background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent); }
 .sidenav a.disabled { color: var(--disabled); cursor: default; }
 /* Cameras and Joints have no dedicated nav item for now: cameras are shown by the overview rail,
    and Joints is reached from the home page's base-attitude + parts panel. Both pages and their
    routes (#cameras, #joints) stay intact, to be given back a nav item when they do more. */
 .sidenav a[data-page="cameras"], .sidenav a[data-page="joints"] { display: none; }
-.nav-group { font-size: 12px; color: var(--muted); padding: 12px 12px 4px; }
+.nav-group { display: none; }
 main { flex: 1; overflow: auto; padding: 22px 26px; }
 .page { display: none; }
 .page.active { display: block; }
@@ -191,7 +198,12 @@ input:focus { border-color: var(--accent); }
 .kv .v, .kv b, .tnum { font-variant-numeric: tabular-nums; }
 /* Home base attitude: deg() pads the sign, so a fixed right-aligned box keeps the digits still. */
 #ov-rpy b { min-width: 7.5ch; text-align: right; justify-self: start; }
-.attitude { display: flex; gap: 18px; align-items: center; }
+/* The horizon and its readout, centred as one group in the card at every width (2026-11-28 user).
+   A fixed base hides the horizon (it never tilts) and centres "Fixed base" alone. */
+.attitude { display: flex; gap: 18px; align-items: center; justify-content: center; }
+.attitude.fixed #horizon { display: none; }
+/* The lone label: no label / value grid, whose empty column and gap would push it off centre. */
+.attitude.fixed .ov-rpy { display: block; }
 #horizon { width: 120px; height: 120px; flex: none; }
 #horizon .sky { fill: var(--sky); } #horizon .ground { fill: var(--ground); }
 #horizon .hline { stroke: var(--horizon-line); stroke-width: 1.2; } #horizon .ring { fill: none; stroke: var(--line); stroke-width: 3; }
@@ -276,10 +288,12 @@ a.part:hover { border-color: var(--accent); }
   justify-content: center; padding: 12px; text-align: center; font-size: 13px; }
 .m3d-why { font-size: 12px; opacity: .85; overflow-wrap: anywhere; }
 .m3d-detail { font-family: ui-monospace, monospace; font-size: 11px; max-width: 100%; }
-/* Overview: info panels left, the 3D model fills the wide centre, cameras right. */
 /* Overview media region: a Zoom-style stage + rail. .ov-stagewrap holds the big stage and the
-   thumbnail rail; tiles (.ov-tile) move between them. */
-.ov-stagewrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+   thumbnail rail; tiles (.ov-tile) move between them. It is a grid so the control dock can share
+   the stage's cell (row 1) and sit at its bottom-right; the side column (rail, info) follows. */
+.ov-stagewrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.ov-stagewrap > .ov-stage { grid-area: 1 / 1; }
+.ov-stagewrap > .ov-dock { grid-area: 1 / 1; align-self: end; justify-self: end; margin: 12px; }
 .ov-stage { position: relative; background: var(--panel); border: 1px solid var(--line);
   border-radius: 12px; overflow: hidden; display: flex; min-height: 260px; }
 .ov-stage .ov-tile { flex: 1; display: flex; min-width: 0; min-height: 0; }
@@ -288,66 +302,49 @@ a.part:hover { border-color: var(--accent); }
 .ov-stage .ov-tile img { width: 100%; height: 100%; object-fit: contain; object-position: center;
   background: var(--media-bg); display: block; }
 /* A camera on the stage is a contained image (not the full-bleed 3D scene): pin it to the left so
-   it reads from the edge, and leave room on the right for the floating column (set per layout). */
+   it reads from the edge (the full-bleed layout keeps it left, at the info card's edge). */
 .ov-stage.cam .ov-tile img { object-position: left center; }
-/* The joints UI on the stage: a scrolling panel, not a media surface. Give the stage a panel
-   background and let the body scroll inside it. */
-.ov-stage.joints { background: var(--panel); display: block; overflow: auto; }
-.ov-tile-joints { display: block; width: 100%; padding: 16px 18px; }
-.ov-tile-joints .page-head { margin-bottom: 14px; }
-/* On the stage the joints UI is far narrower than its own page (the floating column eats the
-   right edge), so a 440px chart column would crush the slider tracks. Stack chart over list and
-   give the list the full width, the way the narrow-screen layout does. */
-.ov-tile-joints .joints-wrap { grid-template-columns: minmax(0, 1fr); }
-.ov-tile-joints .chart-panel { order: -1; position: static; padding: 8px 12px; }
-.ov-tile-joints .chart-panel h3 { margin-bottom: 4px; }
-.ov-tile-joints #chart { height: 88px; }
 /* Caption floats over the stage, naming the source (and, for 3D, how to drive it). */
-.ov-stage-cap { position: absolute; left: 12px; bottom: 10px; display: flex; align-items: baseline;
-  gap: 8px; padding: 4px 10px; border-radius: 8px; font-size: 13px; pointer-events: none;
+.ov-stage-cap { position: absolute; left: 12px; bottom: 10px; display: flex; align-items: center;
+  gap: 8px; padding: 4px 4px 4px 10px; border-radius: 8px; font-size: 13px; pointer-events: none;
   background: color-mix(in srgb, var(--panel) 72%, transparent); backdrop-filter: blur(4px); }
+.ov-stage-cap:not(:has(.ov-cap-reset)) { padding-right: 10px; }
 .ov-stage-cap .muted { font-size: 12px; }
+/* The 3D view's reset-view button, at the end of the caption (the caption itself lets drags
+   through to the scene; only the button takes clicks). The scene's own corner button is hidden
+   on the home page. */
+.ov-cap-reset { pointer-events: auto; display: inline-flex; align-items: center; gap: 4px; height: 24px;
+  padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel2);
+  color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.ov-cap-reset:hover { border-color: var(--accent); color: var(--accent); }
+.ov-cap-reset svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
+#page-overview .m3d-reset { display: none; }
 /* Rail of thumbnails: each a button that promotes its source onto the stage. */
 .ov-rail { display: flex; gap: 8px; }
 .ov-rail.empty { display: none; }
-/* Right side of the stage: camera rail on top, the merged base-attitude + parts panel below. */
+/* Camera rail on top, the info card (base attitude + joints UI) below (placed per layout). */
 .ov-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-/* The merged panel is the entry to the Joints page (its nav item is hidden): show it as clickable
-   and lift it slightly on hover. */
-.ov-info { cursor: pointer; }
-.ov-info:hover { border-color: var(--line-strong); }
-.ov-info .ov-info-sub { margin: 12px 0 8px; color: var(--muted); font-size: 12px;
-  text-transform: uppercase; letter-spacing: .04em; }
-/* Part chips: buttons that switch the mini chart; the chosen one is outlined. */
-.ov-info button.part { font: inherit; color: inherit; text-align: left; cursor: pointer;
-  border: 1px solid transparent; min-width: 0; }
-.ov-info button.part:hover { border-color: var(--line-strong); }
-.ov-info button.part.on { border-color: var(--accent); }
-.ov-info button.part b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.ov-info button.part .muted { font-size: 11px; flex: none; }
-@media (min-width: 1101px) { .ov-info button.part { padding: 5px 8px; gap: 4px; } }
-/* Home charts: one small chart per joint group (.ov-ch: title, canvas, 2-column legend), plus
-   the base-attitude history (#ov-att, its legend being the swatches in #ov-rpy). With a chip
-   chosen only that group's chart shows, taller (.big). Values use tabular digits. */
-.ov-charts { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
-.ov-ch canvas { display: block; width: 100%; height: 56px; border-radius: 6px; background: var(--panel2); }
-.ov-ch.big canvas { height: 120px; }
-.ov-ch-h { font-size: 11px; font-weight: 600; margin-bottom: 3px; }
-.ov-att { margin-top: 8px; }
-.ov-lg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6px; margin-top: 4px; }
-.ov-lg-i { display: flex; align-items: center; gap: 3px; min-width: 0; padding: 1px 0; border: 0;
-  border-radius: 4px; background: none; font: inherit; font-size: 11px; line-height: 1.35;
-  color: var(--text); text-align: left; cursor: pointer; }
-.ov-lg-i:hover { background: var(--panel2); }
-.ov-lg-i.dim { opacity: .45; }
-.ov-lg-i .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-lg-i .v, .ov-rpy b { font-variant-numeric: tabular-nums; white-space: pre; }
-.ov-lg-i .v { flex: none; color: var(--muted); font-size: 10px; }
-.ov-sw { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px;
-  vertical-align: 0; }
-.ov-lg-i .ov-sw { margin-right: 0; }
-.ov-rpy b { text-align: right; }
-.ov-chart-cap { font-size: 11px; margin-top: 6px; }
+/* The joints UI in the info card: the card is far narrower than the Joints page, so its head
+   wraps into a compact block (title, hint, filter, then the two buttons), the chart is short and
+   scrolls away with the list, and the group cards stack in one column. */
+.ov-jhost { margin-top: 14px; }
+.ov-info .page-head.row { flex-wrap: wrap; gap: 6px 8px; margin-bottom: 10px; }
+.ov-info .page-head h1 { font-size: 13px; font-weight: 500; color: var(--muted); flex: 1 0 100%; }
+.ov-info #jt-hint { flex: 1 0 100%; font-size: 12px; line-height: 1.35; }
+.ov-info .page-head .spacer { display: none; }
+.ov-info #joint-search { flex: 1 0 100%; min-width: 0; }
+.ov-info .page-head .btn { flex: 1 1 auto; }
+.ov-info .chart-panel { position: static; padding: 6px 10px; }
+.ov-info #chart { height: 88px; }
+.ov-info #joint-groups { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+/* The 340px card: 12px row text, so the longest name ("thumb rotation", H1 Inspire hands, 86px)
+   and a value like -0.044 fit whole and the slider keeps about 60px. ch in --jcols resolves
+   against the row's font-size. */
+.ov-info .jgroup { background: var(--panel2); padding: 2px 4px 4px;
+  --jcols: minmax(48px, 7.5em) minmax(56px, 1fr) 6.2ch 6.2ch 5.4ch; }
+.ov-info .jhead, .ov-info .jrow { gap: 6px; padding-left: 4px; padding-right: 4px; font-size: 12px; }
+.ov-info .jrow .jn, .ov-info .jrow .num { font-size: 12px; }
+.ov-rpy b { text-align: right; font-variant-numeric: tabular-nums; white-space: pre; }
 /* A camera view with no frame yet: the note sits over the media background instead of a black
    box. The <img> stays in place (it is what fires load) but is hidden until it shows a frame. */
 .camview { position: relative; display: flex; width: 100%; height: 100%; min-height: 0; }
@@ -370,66 +367,77 @@ a.part:hover { border-color: var(--accent); }
 .ov-thumb .ov-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ov-thumb-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; font-size: 11px;
   color: #fff; text-align: left; background: linear-gradient(transparent, rgba(0,0,0,.55)); }
-/* Desktop: the stage fills the width; a right column holds the camera rail then the info panel. */
+/* Desktop: the stage fills the width; a right column holds the camera rail then the info panel.
+   (A window under 640px tall; a taller one goes full-bleed, below.) */
 @media (min-width: 1101px) {
   #page-overview .grid-ov { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
-  /* Stage grows to fill the region; the right column is a fixed-width strip beside it. */
-  .ov-stagewrap { flex-direction: row; gap: 10px; min-height: 0; }
-  .ov-stage { flex: 1; min-height: 420px; }
-  .ov-side { width: 220px; flex: none; min-height: 0; }
+  /* Stage grows to fill the region; the right column is a fixed-width strip beside it, wide
+     enough for the joints rows in the info card. */
+  .ov-stagewrap { grid-template-columns: minmax(0, 1fr) 340px; min-height: 0; }
+  .ov-stage { min-height: 420px; }
+  /* At most the window's height below the top bar, status bar and main's padding (130px): the
+     joints list in the info card would otherwise stretch the side column, and the stage with
+     it, to over 2000px. The card scrolls inside instead. */
+  .ov-side { grid-area: 1 / 2; min-height: 0; max-height: max(420px, calc(100dvh - 130px)); }
+  /* The stage is as tall as the side column here, often taller than the window: the dock
+     sticks to the bottom of the view while the stage's bottom is out of sight. */
+  .ov-stagewrap > .ov-dock { position: sticky; bottom: 12px; }
   .ov-rail { flex-direction: column; overflow-y: auto; flex: none; }
   .ov-rail .ov-thumb { width: 100%; aspect-ratio: 16 / 9; flex: none; }
-  /* The merged info panel: compact text so attitude + parts fit without the panel ballooning. */
-  .ov-info { flex: none; padding: 10px 14px; font-size: 13px; line-height: 1.4; }
+  /* The info card: compact text, so the attitude block stays short above the joints UI. */
+  .ov-info { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 10px 14px; font-size: 13px;
+    line-height: 1.4; }
   .ov-info h3 { margin-bottom: 6px; }
   .ov-info .kv { gap: 3px 12px; }
   .ov-info .attitude { gap: 14px; }
   .ov-info #horizon { width: 72px; height: 72px; }
-  .ov-info .parts { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
-  .ov-info .part { padding: 5px 9px; gap: 8px; font-size: 13px; }
 }
 /* Desktop window tall enough: the stage becomes the base layer — it fills the whole area to the
-   right of the side nav, edge to edge, below a slim header. The info column and the thumbnail
-   rail float on top of it (presenter style). A shorter window keeps the boxed layout above. */
+   right of the side nav, edge to edge. The info column, the thumbnail rail and the control dock
+   float on top of it (presenter style); there is no page title. A shorter window keeps the boxed layout above. */
 @media (min-width: 1101px) and (min-height: 640px) {
   #page-overview.active { display: block; position: relative; height: 100%; }
   /* Cancel main's padding so the stage reaches the nav border and the window edges. */
   main:has(#page-overview.active) { padding: 0; }
-  /* The stage is the base layer, filling the WHOLE region — including behind the header. */
+  /* The stage is the base layer, filling the WHOLE region. */
   #page-overview .grid-ov { position: absolute; inset: 0; display: block; }
   .ov-stagewrap { position: absolute; inset: 0; display: block; overflow: hidden; }
   .ov-stage { position: absolute; inset: 0; min-height: 0; border: 0; border-radius: 0; }
-  /* Title + Hold/Reset float across the top of the stage, over a slim scrim for legibility.
-     Direct child only: the joints UI moved onto the stage has its own .page-head, which must stay
-     in normal flow. */
-  #page-overview > .page-head { position: absolute; top: 0; left: 0; right: 0; z-index: 4; margin: 0;
-    padding: 14px 20px; background: linear-gradient(var(--panel), transparent); }
-  /* The right column (camera rail + merged info panel) floats at the right, under the header, on
-     an elevation shadow so it reads as an overlay above the base-layer stage. */
-  .ov-side { position: absolute; top: 64px; right: 16px; bottom: 16px; width: 272px; z-index: 3;
-    overflow-y: auto; }
-  .ov-rail { flex: none; }
+  /* Three panels float over the base-layer stage on an elevation shadow: the info card
+     (attitude, then the joints UI) on the left, 340px; the camera rail top-right,
+     180px; the control dock bottom-right. .ov-side only groups the first two in the DOM; here it
+     is a plain box and both are placed against .ov-stagewrap. The rail stops above the dock:
+     --dock-h is the dock's height plus a 16px gap (Hold alone, or the 2-row walk pad). */
+  .ov-stagewrap { --dock-h: 64px; }
+  .ov-stagewrap:has(#walk:not([hidden])) { --dock-h: 128px; }
+  .ov-side { position: static; display: block; max-height: none; }
+  /* The joints list is taller than any window, so the card runs from 16px below the top to
+     just above the stage caption at the bottom-left (16px top, 16px + 32px caption, a gap: 72px)
+     and scrolls inside; all four rounded corners stay visible. */
+  .ov-info { position: absolute; z-index: 3; top: 16px; left: 16px; width: 340px;
+    max-height: calc(100% - 72px); overflow-y: auto; }
+  .ov-rail { position: absolute; z-index: 3; top: 16px; right: 16px; width: 180px;
+    max-height: calc(100% - 32px - var(--dock-h)); overflow-y: auto; }
+  .ov-stagewrap > .ov-dock { position: absolute; right: 16px; bottom: 16px; margin: 0; }
+  /* The three floats share one look: 16px from the edges, the panel radius, the same shadow. */
   .ov-rail .ov-thumb, .ov-info { box-shadow: 0 6px 20px var(--shadow-lg); }
-  /* A camera on the stage: left-aligned and padded on the right so the full image clears the
-     floating column (272px wide at right:16px) instead of sliding under it. */
-  .ov-stage.cam .ov-tile img { padding-right: 304px; }
-  /* Joints on the stage: a scrolling panel filling the region, leaving room on the right for the
-     floating column (272px at right:16px) and below the floating header so nothing is covered. */
-  .ov-stage.joints { padding-top: 56px; }
-  .ov-stage.joints .ov-tile-joints { padding-right: 304px; }
-  /* Keep the stage caption clear of the floating rail. */
+  .ov-rail .ov-thumb { border-radius: var(--r); }
+  /* A camera on the stage fills everything right of the info card (340px at left:16px, so it
+     starts at 356px) up to the top, bottom and right edges (2026-11-28 user: as big as it goes).
+     Contained, so the whole frame shows unstretched; left-aligned, so when the window's height
+     limits it (4:3 at 1920x1080) the picture still starts at the card's right edge and the spare
+     width goes to the right, under the rail and the dock (2026-11-28 user: left beats centred).
+     The rail and the dock float over its right side like they do over the 3D scene. */
+  .ov-stage.cam .ov-tile img { padding: 0 0 0 356px; object-position: left center; }
+  /* The stage caption sits bottom-left, under the info card (which ends 56px above the bottom). */
   .ov-stage-cap { left: 16px; bottom: 16px; }
-  /* The 3D view's own reset-view button sits top-right by default, where the floating header's
-     Hold/Reset now are. On the full-bleed stage move it to the bottom, and keep it left of the
-     floating right column (304px, the same reserve the camera/joints layouts leave): at right:16px
-     it sat under the info panel and, being raised, swallowed clicks there — the panel only
-     responded once another source took the stage and moved this button off. */
-  .ov-stage .m3d-reset { top: auto; bottom: 16px; right: 304px; z-index: 4; }
 }
 /* Narrow: the stage (full width), then the rail as a strip, then the info panel below it. */
 @media (max-width: 1100px) {
   .ov-stagewrap { grid-column: 1 / -1; }
-  .ov-stage { aspect-ratio: 4 / 3; max-height: 62vh; min-height: 0; }
+  /* width: 100% keeps the stage as wide as its cell when max-height clips the 4:3 height, so the
+     dock, aligned to the cell's bottom-right, stays inside the stage. */
+  .ov-stage { width: 100%; aspect-ratio: 4 / 3; max-height: 62vh; min-height: 0; }
   .ov-rail { flex-direction: row; overflow-x: auto; }
   .ov-rail .ov-thumb { width: 132px; aspect-ratio: 16 / 9; flex: none; }
 }
@@ -478,9 +486,7 @@ dialog::backdrop { background: var(--backdrop); }
 body.estopped .topbar { box-shadow: inset 0 -3px 0 var(--danger); }
 
 /* ---------------------------------------------------------------- phone-only pieces, hidden on desktop */
-.sidenav a i, .fold, .connect-current { display: none; }
-.sidenav a { gap: 8px; }
-.sidenav a span { flex: 1; }
+.fold, .connect-current { display: none; }
 
 /* ---------------------------------------------------------------- phone (and narrow windows) */
 @media (max-width: 760px) {
@@ -491,7 +497,11 @@ body.estopped .topbar { box-shadow: inset 0 -3px 0 var(--danger); }
   /* Top bar: robot name (tap to switch), mode, take / give back control. */
   /* Above the tab bar, so the e-stop (a child of the top bar) is drawn over it. */
   .topbar { z-index: 26; height: 52px; gap: 8px; padding: 0 10px; padding-top: env(safe-area-inset-top, 0px); }
-  #lease-text, .menu-wrap, .tb-sep, #connect-menu, .robot-pill .caret { display: none !important; }
+  #lease-text, .menu-wrap, .tb-sep, .robot-pill .caret { display: none !important; }
+  /* The robot menu (switch / reset / disconnect) opens from the pill here too; the pill is the
+     row's flexible item, so the menu gets its width but never more than the screen. */
+  #connect-menu { max-width: calc(100vw - 20px); }
+  #connect-menu button { padding: 11px 12px; }
   /* One row, every item 34 px tall: logo, robot pill (name shrinks with an ellipsis, the mode
      tag never wraps), control switch. */
   .brand img { width: 34px; height: 34px; border-radius: 8px; }
@@ -502,31 +512,31 @@ body.estopped .topbar { box-shadow: inset 0 -3px 0 var(--danger); }
   .topbar > .spacer { display: none; }
   /* Language / theme toggles stay on phones, a little narrower so the row still fits 320 px. */
   .tb-toggle { height: 34px; min-width: 30px; padding: 0 5px; font-size: 12px; }
+  /* Health: no room for three chips. Battery and temperature are on the Info page; the state
+     chip (icon only) appears only on a fault. */
+  #tbh-battery, #tbh-temp, #tbh-state:not(.bad) { display: none; }
+  .tb-health:not(:has(.tbh.bad)) { display: none; }
 
-  /* Tab bar: seven equal cells, six tabs then the e-stop at the right end, so every gap is
-     the same and the e-stop sits in its own cell without touching a tab. */
-  .sidenav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; width: auto;
+  /* Tab bar: five equal tab cells (Home, Info, Motion, Skills, Log; Cameras and Joints stay
+     hidden), a 10px gap, then the e-stop's own --es-cell at the right end, so the e-stop never
+     touches a tab. At 360px a tab cell is (360 - 8 - 10 - 60) / 5 = 56px. */
+  .sidenav { --es-cell: 60px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; width: auto;
     height: calc(var(--tab) + var(--safe-b)); padding: 6px 4px var(--safe-b);
-    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: stretch; gap: 0;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) 10px var(--es-cell);
+    align-items: stretch; gap: 0;
     border-right: 0; border-top: 1px solid var(--line); }
   .nav-group { display: none; }
-  .sidenav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    margin: 0 3px; padding: 0; border-radius: 10px; font-size: 11px; line-height: 1; }
-  .sidenav a i { display: block; width: 22px; height: 22px; }
-  .sidenav a svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8;
-    stroke-linejoin: round; stroke-linecap: round; }
-  .sidenav a span { flex: none; white-space: nowrap; }
+  .sidenav a { justify-content: center; margin: 0 3px; padding: 0; border-radius: 10px; line-height: 1; }
   .sidenav a:not(.active) { color: var(--muted); }
   .sidenav a.active { background: none; color: var(--accent); }
   .sidenav a.active i { background: color-mix(in srgb, var(--accent) 13%, transparent); border-radius: 99px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 13%, transparent); }
 
-  /* E-stop: centred in the tab bar's last cell, level with the tabs' icon-and-label block,
-     on every page and at any scroll; within thumb reach. Cell = (100% - 8 px padding) / 7;
-     the bar's content box is --tab minus 7 px (6 px padding, 1 px border). --es is 50 px, or
-     the cell minus 2 px on a narrow phone (42 px on 320 px). */
-  .estop { --es: min(50px, calc((100vw - 8px) / 7 - 2px));
+  /* E-stop: centred in the tab bar's last cell (60px, the bar's --es-cell, 4px from the right
+     edge), level with the tabs' icon-and-label block, on every page and at any scroll; within
+     thumb reach. The bar's content box is --tab minus 7 px (6 px padding, 1 px border). */
+  .estop { --es: 50px;
     position: fixed; z-index: 30; transform: translateX(-50%);
-    left: calc(100% - 4px - (100% - 8px) / 14);
+    left: calc(100% - 4px - 30px);
     bottom: calc(var(--safe-b) + (var(--tab) - 7px - var(--es)) / 2);
     width: var(--es); height: var(--es); padding: 0; border-radius: 50%; flex-direction: column; justify-content: center;
     gap: 2px; font-size: 12px; line-height: 1; box-shadow: none; }
@@ -564,7 +574,6 @@ body.estopped .topbar { box-shadow: inset 0 -3px 0 var(--danger); }
   .skill .field { grid-template-columns: 1fr; gap: 4px; }
   .scroll-x { overflow-x: auto; }
   .events { min-width: 560px; }
-  .attitude { justify-content: flex-start; }
 
   /* Joints: chart on top and foldable; each row is name + values, then a full-width slider. */
   .chart-panel { order: -1; position: static; padding: 10px 12px; }
@@ -595,14 +604,35 @@ body.estopped .topbar { box-shadow: inset 0 -3px 0 var(--danger); }
   .toast { max-width: none; }
   .estop-veil > div { margin: 0 16px; }
 }
+/* Narrow phones: the robot name needs the room more than the (inert) logo; on the narrowest
+   the control switch drops its label too (its title still names it). */
+@media (max-width: 400px) {
+  .topbar > .brand { display: none; }
+}
+@media (max-width: 340px) {
+  .lease .lease-short { display: none; }
+  .lease { padding-left: 6px; }
+}
 
 /* ---------------------------------------------------------------- tablet / narrow desktop window */
+/* Top bar below desktop width: the health chips show their icon only (the value is in the
+   title and on the Info page) and the robot name shrinks with an ellipsis, so the row fits. */
+@media (max-width: 1100px) {
+  .tb-health { gap: 6px; }
+  .tb-health .tbh { width: 34px; padding: 0; justify-content: center; }
+  .tb-health .tbh b { display: none; }
+  .pill-wrap { min-width: 0; flex: 0 1 auto; }
+  .robot-pill { min-width: 0; }
+  .robot-pill .dot, .robot-pill .mode-tag, .robot-pill .caret { flex: none; }
+  .robot-pill .mode-be { display: none; }  /* the backend is on the Info page */
+  .lease { flex: none; white-space: nowrap; }
+  #robot-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+}
 @media (max-width: 1100px) and (min-width: 761px) {
   .grid-ov { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .joints-wrap { grid-template-columns: minmax(0, 1fr); }
   .chart-panel { order: -1; position: static; }
   #chart { height: 160px; }
-  .sidenav { width: 150px; }
   .page-head.row { flex-wrap: wrap; }
   .page-head.row h1 { flex: 1 0 100%; }
   #joint-search { flex: 1 1 200px; }
@@ -720,8 +750,9 @@ a.al:hover { text-decoration: underline; }
 .mon-raw summary { cursor: pointer; color: var(--muted); user-select: none; }
 .mon-raw pre { margin: 10px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere;
   max-height: 420px; overflow: auto; }
-/* Alert count on the monitor tab. */
-.sidenav a[data-alerts]::after { content: attr(data-alerts); font-size: 11px; line-height: 16px; min-width: 16px;
+/* Alert count on the monitor tab: a badge at the icon's top-right corner (rail and tab bar). */
+.sidenav a[data-alerts] { position: relative; }
+.sidenav a[data-alerts]::after { position: absolute; top: 2px; left: calc(50% + 6px); content: attr(data-alerts); font-size: 11px; line-height: 16px; min-width: 16px;
   padding: 0 4px; border-radius: 99px; text-align: center; background: var(--warn); color: var(--on-warn); }
 .sidenav a.alert-red[data-alerts]::after { background: var(--danger); color: var(--on-accent); }
 @media (max-width: 1100px) {
@@ -729,8 +760,6 @@ a.al:hover { text-decoration: underline; }
   .mon-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
-  .sidenav a[data-alerts] { position: relative; }
-  .sidenav a[data-alerts]::after { position: absolute; top: 2px; left: calc(50% + 6px); }
   .mon-alerts { top: -14px; }
   .grid-mon > .panel { scroll-margin-top: 120px; }
 }
@@ -740,4 +769,79 @@ a.al:hover { text-decoration: underline; }
   .mon-cols h4:first-child { margin-top: 14px; }
   .trow { grid-template-columns: minmax(0, 110px) minmax(0, 1fr) 52px; gap: 8px; }
   .mon-table { min-width: 0; }
+}
+
+/* Control dock (#ov-dock): Hold, plus the walk pad for a whole-body-controlled robot (a robot
+   that walks instead of taking joint targets). Desktop and tablet: pad (Q W E / A S D, 40px keys)
+   on the left, a column with speed, the velocity readout and the key hint, then a tall Hold.
+   Placement per layout is in the overview blocks above; the phone block below re-flows it. */
+.ov-dock { position: relative; z-index: 3; display: flex; align-items: stretch; gap: 14px;
+  padding: 10px 12px; box-shadow: 0 6px 20px var(--shadow-lg); }
+.ov-dock:has(> #walk[hidden]) { padding: 8px; }
+.walk[hidden] { display: none; }
+.ov-dock .walk:not([hidden]) { display: grid; grid-template-columns: auto 160px; gap: 6px 14px;
+  align-items: center;
+  grid-template-areas: "pad speed" "pad v" "pad hint"; }
+.walk-pad { grid-area: pad; display: grid; grid-template-columns: repeat(3, 40px); gap: 6px; }
+.walk-pad .btn.small { width: 40px; height: 40px; padding: 0; font-size: 16px; touch-action: none;
+  user-select: none; }
+.walk-pad .btn.on { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
+.walk-speed { grid-area: speed; display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.walk-speed input { flex: 1; min-width: 0; }
+.walk-v { grid-area: v; font-size: 12px; white-space: pre; }
+.walk-hint { grid-area: hint; font-size: 11px; line-height: 1.3; }
+.ov-dock > #btn-hold { height: auto; min-height: 32px; }
+/* Phone: the dock is fixed just above the tab bar, 8px from the sides, on a frosted panel, so
+   the thumbs reach it and the page scrolls under it. Left thumb: ▲◀▶▼ as a cross; middle: ⟲ ⟳,
+   speed, the velocity readout; right thumb: a tall Hold. A joint robot gets only a small Hold at
+   the right. Lives inside #page-overview, so it shows on that page only; the page is padded at
+   the bottom by the dock's height. The tab bar's own 6px top padding plus 6px here keep the
+   e-stop (in the tab bar) apart from it. */
+@media (max-width: 760px) {
+  .ov-stagewrap > .ov-dock { position: fixed; z-index: 22; left: 8px; right: 8px; margin: 0;
+    bottom: calc(var(--tab) + var(--safe-b) + 6px); padding: 8px; gap: 10px;
+    background: color-mix(in srgb, var(--panel) 78%, transparent); backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px); }
+  .ov-stagewrap > .ov-dock:has(> #walk[hidden]) { left: auto; right: 12px; padding: 6px; }
+  .ov-dock .walk:not([hidden]) { flex: 1; min-width: 0; gap: 4px 10px;
+    grid-template-columns: repeat(3, 40px) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(3, 40px);
+    grid-template-areas: ". w . q e" "a . d speed speed" ". s . v v"; }
+  .walk-pad { display: contents; }
+  .walk-pad [data-walk="w"] { grid-area: w; } .walk-pad [data-walk="s"] { grid-area: s; }
+  .walk-pad [data-walk="a"] { grid-area: a; } .walk-pad [data-walk="d"] { grid-area: d; }
+  .walk-pad [data-walk="q"] { grid-area: q; } .walk-pad [data-walk="e"] { grid-area: e; }
+  .walk-pad [data-walk="q"], .walk-pad [data-walk="e"] { width: 100%; }
+  .walk-hint { display: none; }
+  .walk-speed { flex-direction: column; align-items: stretch; gap: 2px; font-size: 11px; }
+  .walk-v { font-size: 11px; align-self: center; overflow: hidden; }
+  .ov-dock:has(> #walk:not([hidden])) > #btn-hold { width: 64px; height: auto; }
+  main:has(#page-overview.active) { padding-bottom: calc(var(--tab) + var(--safe-b) + 76px); }
+  main:has(#page-overview.active #walk:not([hidden])) {
+    padding-bottom: calc(var(--tab) + var(--safe-b) + 170px); }
+  body:has(#page-overview.active) .toasts { bottom: calc(var(--tab) + var(--safe-b) + 76px); }
+  body:has(#page-overview.active #walk:not([hidden])) .toasts {
+    bottom: calc(var(--tab) + var(--safe-b) + 170px); }
+}
+/* Joints the whole-body controller drives: measured values only. */
+.jrow.wbc-owned input[type=range] { opacity: 0.35; }
+
+/* ---------------------------------------------------------------- motion control page */
+/* Hidden until GET /api/motion says this robot has motion controls (or a sibling that has). */
+.sidenav a[data-page="motion"].motion-off { display: none; }
+.motion-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.motion-card { display: flex; flex-direction: column; gap: 10px; }
+.motion-card.cur { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.motion-card h3 { margin: 0; font-size: 15px; display: flex; gap: 8px; align-items: center; }
+.motion-card .tag { font-size: 12px; font-weight: 400; padding: 1px 8px; border-radius: 99px;
+  background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent); }
+.motion-card p { margin: 0; font-size: 13px; line-height: 1.5; }
+.motion-card .kv { font-size: 13px; }
+.motion-card .kv span { overflow-wrap: anywhere; }
+.motion-card .btn { margin-top: auto; align-self: flex-start; }
+.motion-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.motion-banner span { flex: 1; min-width: 12em; }
+@media (max-width: 760px) {
+  .motion-cards { grid-template-columns: minmax(0, 1fr); }
+  .motion-card .btn { align-self: stretch; }
 }

@@ -1,13 +1,15 @@
 """The robot's 3D model for the web view: its model file's visual geoms, meshes and body poses.
 
 hiApp loads the body's model file (the ``model:`` of the robot config's one body, an MJCF
-or a URDF — MuJoCo's ``from_xml_path`` compiles either) into a MuJoCo model of its own,
-used only for forward kinematics (``mj_kinematics``). It never
-touches the robot or its simulator: the joint positions come from the session's latest
-observation, matched by name the way hiRobot's MuJoCo driver matches them (``name`` or
-``name_joint``). Joints the model lacks are skipped; joints with no reading keep the
-model's default position. A free joint takes the observed base orientation; its
-position stays where the model puts it.
+or a URDF, which MuJoCo compiles either way) into a MuJoCo model of its own, used only for
+forward kinematics (``mj_kinematics``). It never touches the robot or its simulator: the
+joint positions come from the session's latest observation, matched by name the way
+hiRobot's MuJoCo driver matches them: the body's ``model.joint_names`` renames applied
+first, then ``name`` or ``name_joint``, and a hand joint in its end-effector's
+``joint_map`` drives each listed model joint at ``scale * q + offset``. A URDF is read with
+its ``<visual>`` shapes kept. Joints the model lacks are skipped; joints with no reading
+keep the model's default position. A free joint takes the observed base orientation and
+position.
 
 A config with several bodies (two arms) has no one model file: hiApp composes them the way
 the simulation world does (:func:`hirobot.sim.world_spec.world_spec`: each body at its
@@ -27,7 +29,8 @@ import re
 import struct
 import threading
 import weakref
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from xml.sax.saxutils import quoteattr
 
 import numpy as np
 
@@ -118,9 +121,73 @@ def load(config: str, joint_names: Sequence[str]) -> Union["Model", Unavailable]
     if isinstance(path, Unavailable):
         return path
     try:
-        return Model(path, joint_names)
+        return Model(_body_spec(config, path).compile(), joint_names, joint_map(config))
     except Exception as e:  # noqa: BLE001 - a missing mesh file, a bad MJCF
         return Unavailable("load_failed", _error(e))
+
+
+def joint_map(config: Any) -> Dict[str, List[Tuple[str, float, float]]]:
+    """Per hand joint with an end-effector ``joint_map``, its model joints ``(name, scale,
+    offset)``, as hiRobot's MuJoCo driver drives them (``model_q = scale * q + offset``).
+
+    The names are the embodiment's: prefixed (``left/...``) in a multi-body config, as the
+    composed world names them.
+    """
+    import hirobot
+
+    emb = hirobot.load_embodiment(config)
+    return {k: [(e.joint, float(e.scale), float(e.offset)) for e in v]
+            for ee in emb.end_effectors for k, v in ee.joint_map.items()}
+
+
+def _body_spec(config: Any, path: str) -> Any:
+    """The ``MjSpec`` of the one body's model file, as the simulation sees it for drawing.
+
+    Its ``model.joint_names`` renames are applied (H1's ``torso_joint`` is the robot's
+    ``waist_yaw_joint``), the way hiRobot's driver and ``world_spec`` do. A URDF keeps its
+    ``<visual>`` shapes, which MuJoCo's compiler drops by default (it keeps the collision
+    shapes, often plain cylinders): see :func:`_urdf_with_visuals`.
+    """
+    import mujoco
+
+    if path.lower().endswith(".urdf"):
+        spec = mujoco.MjSpec.from_string(_urdf_with_visuals(path))
+    else:
+        spec = mujoco.MjSpec.from_file(path)
+    renames = _joint_renames(config)
+    if renames:
+        from hirobot.sim.sim_world import rename_joints
+
+        rename_joints(mujoco, spec, renames, path)
+    return spec
+
+
+def _joint_renames(config: Any) -> Dict[str, str]:
+    """The one body's ``model.joint_names`` (model joint -> robot joint), or none."""
+    from hirobot.loading.build import only_body
+    from hirobot.loading.tree import load_robot
+
+    _, dev = only_body(load_robot(config), "the 3D view")
+    return dict((dev.fields.get("model") or {}).get("joint_names") or {})
+
+
+def _urdf_with_visuals(path: str) -> str:
+    """The URDF's text with a ``<mujoco><compiler discardvisual="false"/>`` extension.
+
+    Setting ``discardvisual`` on an ``MjSpec`` read from the file does not bring the
+    visuals back (the URDF reader already dropped them), so it goes in the text. Compiled
+    from a string there is no file to resolve relative mesh paths against, so ``meshdir``
+    is set to the URDF's directory, which is what MuJoCo uses when it reads the file.
+    A URDF that has its own ``<mujoco>`` element is read unchanged (no visuals).
+    """
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if re.search(r"<mujoco\b", text):
+        return text
+    tag = (f"<mujoco><compiler meshdir={quoteattr(os.path.dirname(os.path.abspath(path)))} "
+           'discardvisual="false"/></mujoco>')
+    out, n = re.subn(r"(<robot\b[^>]*>)", lambda m: m.group(1) + tag, text, count=1)
+    return out if n else text
 
 
 def _load_world(config: str, joint_names: Sequence[str],
@@ -139,7 +206,7 @@ def _load_world(config: str, joint_names: Sequence[str],
     except Exception as e:  # noqa: BLE001 - no body, a body without a model, a bad placement
         return Unavailable(why.reason, f"{why.detail}; {_error(e)}")
     try:
-        return Model(spec.compile(), joint_names)
+        return Model(spec.compile(), joint_names, joint_map(config))
     except Exception as e:  # noqa: BLE001 - a missing mesh file, a bad MJCF
         return Unavailable("load_failed", _error(e))
 
@@ -151,7 +218,9 @@ class Model:
     composed into one).
     """
 
-    def __init__(self, source: Any, joint_names: Sequence[str]) -> None:
+    def __init__(self, source: Any, joint_names: Sequence[str],
+                 joint_map: Optional[Mapping[str, Sequence[Tuple[str, float, float]]]] = None
+                 ) -> None:
         import mujoco
 
         self._mj = mujoco
@@ -160,21 +229,34 @@ class Model:
         self._d = mujoco.MjData(m)
         self._lock = threading.Lock()
         self.joint_names = list(joint_names)
-        # Embodiment joint index -> qpos address, for the 1-DoF joints the model has.
+        jmap = dict(joint_map or {})
+        # One entry per driven model joint (1-DoF ones only): the embodiment joint it follows,
+        # its qpos address, and model_q = scale * q + offset. A joint is ``name`` or
+        # ``name_joint`` in the model; a hand joint in a ``joint_map`` is its listed joints.
         one_dof = (int(mujoco.mjtJoint.mjJNT_HINGE), int(mujoco.mjtJoint.mjJNT_SLIDE))
-        pairs = []
-        for i, name in enumerate(self.joint_names):
-            for cand in (name, f"{name}_joint"):
+
+        def find(cands: Sequence[str]) -> int:
+            for cand in cands:
                 jid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, cand)
                 if jid >= 0:
-                    break
-            if jid >= 0 and int(m.jnt_type[jid]) in one_dof:
-                pairs.append((i, int(m.jnt_qposadr[jid])))
-        self._idx = np.array([p[0] for p in pairs], dtype=int)
-        self._qadr = np.array([p[1] for p in pairs], dtype=int)
-        matched = {p[0] for p in pairs}
-        #: Embodiment joints the model has no joint for.
-        self.unmatched = [n for i, n in enumerate(self.joint_names) if i not in matched]
+                    return int(m.jnt_qposadr[jid]) if int(m.jnt_type[jid]) in one_dof else -1
+            return -1
+
+        rows: List[Tuple[int, int, float, float]] = []
+        unmatched = []
+        for i, name in enumerate(self.joint_names):
+            targets = ([((j,), sc, off) for j, sc, off in jmap[name]] if name in jmap
+                       else [((name, f"{name}_joint"), 1.0, 0.0)])
+            found = [(find(c), sc, off) for c, sc, off in targets]
+            rows += [(i, q, float(sc), float(off)) for q, sc, off in found if q >= 0]
+            if any(q < 0 for q, _, _ in found):
+                unmatched.append(name)
+        self._idx = np.array([r[0] for r in rows], dtype=int)
+        self._qadr = np.array([r[1] for r in rows], dtype=int)
+        self._scale = np.array([r[2] for r in rows], dtype=float)
+        self._offset = np.array([r[3] for r in rows], dtype=float)
+        #: Embodiment joints the model lacks (a joint_map joint: any of its model joints).
+        self.unmatched = unmatched
         free = [j for j in range(m.njnt) if int(m.jnt_type[j]) == int(mujoco.mjtJoint.mjJNT_FREE)]
         #: qpos address of the free joint the base orientation drives: the only one, else none.
         self._fq: Optional[int] = int(m.jnt_qposadr[free[0]]) if len(free) == 1 else None
@@ -261,11 +343,14 @@ class Model:
     # ----------------------------------------------------------------- pose
 
     def pose(self, joint_pos: Optional[Sequence[Optional[float]]],
-             base_orientation: Optional[Sequence[float]] = None) -> np.ndarray:
+             base_orientation: Optional[Sequence[float]] = None,
+             base_position: Optional[Sequence[Optional[float]]] = None) -> np.ndarray:
         """Each drawn body's ``[x, y, z, qw, qx, qy, qz]`` in the world, one row per body.
 
         ``joint_pos`` is in the embodiment's joint order (``None`` / NaN: no reading);
-        ``base_orientation`` is ``[x, y, z, w]`` like hiRobot's observation.
+        ``base_orientation`` is ``[x, y, z, w]`` like hiRobot's observation, and
+        ``base_position`` the base's ``[x, y, z]`` in the world (a fallen robot lies on the
+        floor). Both drive the one free joint; without them it keeps the model's pose.
         """
         m, d, mj = self.m, self._d, self._mj
         with self._lock:
@@ -273,7 +358,7 @@ class Model:
             if joint_pos is not None and len(self._idx):
                 q = np.array([np.nan if v is None else v for v in joint_pos], dtype=float)
                 if len(q) == len(self.joint_names):
-                    vals = q[self._idx]
+                    vals = self._scale * q[self._idx] + self._offset
                     ok = np.isfinite(vals)
                     d.qpos[self._qadr[ok]] = vals[ok]
             if self._fq is not None and base_orientation is not None:
@@ -281,6 +366,10 @@ class Model:
                 n = np.linalg.norm(b)
                 if b.shape == (4,) and np.isfinite(n) and n > 0:
                     d.qpos[self._fq + 3:self._fq + 7] = b[[3, 0, 1, 2]] / n  # MuJoCo [w, x, y, z]
+            if self._fq is not None and base_position is not None:
+                p = np.array([np.nan if v is None else v for v in base_position], dtype=float)
+                if p.shape == (3,) and np.all(np.isfinite(p)):
+                    d.qpos[self._fq:self._fq + 3] = p
             mj.mj_kinematics(m, d)
             return np.hstack([d.xpos[self.bodies], d.xquat[self.bodies]])
 

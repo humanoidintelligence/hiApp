@@ -18,7 +18,7 @@ from typing import List, Optional  # noqa: E402
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 ALL_HOSTS = ("0.0.0.0", "::")
 #: Pages ``--page`` can open: the web UI's ``data-page`` names.
-PAGES = ("overview", "info", "cameras", "joints", "skills", "log")
+PAGES = ("overview", "motion", "info", "cameras", "joints", "skills", "log")
 
 
 def lan_address() -> Optional[str]:
@@ -44,7 +44,7 @@ def loopback_url(host: str, port: int) -> str:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="hiapp", description="For hi-Series agentic robot software stacks."
+        prog="hiapp", description="An app for hi-Series agentic robot software stacks."
     )
     parser.add_argument("--config", help="Connect to this robot config at start "
                         "(a built-in name such as unitree_g1_mujoco, or a file).")
@@ -89,7 +89,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                   if args.viz is not None else None)
     app = create_app(users=users, data=data, visualizer=visualizer)
     if args.config:
-        s = Session(args.config, args.mode)
+        from hiapp import motion
+        from hiapp.server import _config_ref, _motion_index
+
+        s = Session(_config_ref(args.config), args.mode, name=args.config)
+        s.motion = motion.active(args.config, _motion_index())
         s.start()
         app.state.sessions["session"] = s
 

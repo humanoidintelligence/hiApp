@@ -58,7 +58,9 @@ def tables():
 def test_same_keys_and_no_empty_values(tables):
     zh, en = tables["zh"], tables["en"]
     assert len(en) > 100
-    assert sorted(set(zh) - set(en)) == [] and sorted(set(en) - set(zh)) == []
+    # "<key>_one" is a language's form for n == 1 (English only: Chinese has no plural).
+    plain = {k for k in en if not k.endswith("_one")}
+    assert sorted(set(zh) - plain) == [] and sorted(plain - set(zh)) == []
     assert [k for k, v in {**zh, **en}.items() if not v.strip()] == []
     assert [k for k, v in zh.items() if not v.strip()] == []
 
@@ -70,7 +72,8 @@ def test_english_has_no_chinese(tables):
 
 def test_placeholders_match(tables):
     zh, en = tables["zh"], tables["en"]
-    bad = [k for k, v in en.items() if not set(PLACEHOLDER.findall(v)) <= set(PLACEHOLDER.findall(zh[k]))]
+    bad = [k for k, v in en.items() if k in zh
+           and not set(PLACEHOLDER.findall(v)) <= set(PLACEHOLDER.findall(zh[k]))]
     assert bad == []
 
 
@@ -123,3 +126,31 @@ def test_toggle_buttons_in_topbar():
     # i18n.js runs in <head> before the style sheet.
     head = html[:html.index("</head>")]
     assert head.index('src="/static/i18n.js"') < head.index('href="/static/app.css"')
+
+
+def test_singular_forms(tables):
+    en = tables["en"]
+    one = [k for k in en if k.endswith("_one")]
+    assert {"connect.n_joints_one", "connect.n_cameras_one", "connect.n_ees_one"} <= set(one)
+    for k in one:
+        base = k[:-len("_one")]
+        assert base in en and "{n}" in en[base] and "{n}" in en[k], k
+        assert set(PLACEHOLDER.findall(en[k])) == set(PLACEHOLDER.findall(en[base])), k
+    assert en["connect.n_cameras_one"] == "{n} camera"
+    # t() picks the _one entry for n == 1.
+    js = _read("i18n.js")
+    assert '+args.n === 1 && key + "_one" in window.I18N[lang]' in js
+
+
+def test_joint_name_words_translated(tables):
+    # Every word the 25 bundled configs use in joint names (after dropping side / part
+    # prefixes and "_joint"; see shortJointName) has a Chinese term, so no zh joint name is
+    # half English.
+    words = ["hip", "knee", "ankle", "shoulder", "elbow", "wrist", "waist", "pitch", "roll",
+             "yaw", "pan", "lift", "forearm", "angle", "rotate", "finger", "thumb", "index",
+             "middle", "ring", "pinky", "bend", "rotation", "head", "neck", "lumbar", "torso",
+             "joint", "arm", "hand", "gripper"]
+    zh, en = tables["zh"], tables["en"]
+    missing = [w for w in words if f"jt.w_{w}" not in zh or f"jt.w_{w}" not in en]
+    assert missing == []
+    assert [w for w in words if re.search("[A-Za-z]", zh[f"jt.w_{w}"])] == []

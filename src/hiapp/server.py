@@ -7,14 +7,14 @@ import functools
 import logging
 import threading
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from hiapp import datasets, model3d, viz
+from hiapp import datasets, model3d, motion, viz
 from hiapp.auth import COOKIE, SESSION_TTL, AuthError, UserStore
 from hiapp.model3d import safe_detail
 from hiapp.session import MODES, Session, sim_plan
@@ -38,6 +38,16 @@ class ConnectRequest(BaseModel):
 
 class TargetsRequest(BaseModel):
     targets: Dict[str, float]
+
+
+class VelocityRequest(BaseModel):
+    #: ``[vx, vy, wz]`` in the robot's body frame (m/s, m/s, rad/s); all zeros stops.
+    velocity: List[float]
+
+
+class MotionRequest(BaseModel):
+    #: A motion control of the session's base config, or ``"none"`` (joint control).
+    id: str
 
 
 class Credentials(BaseModel):
@@ -71,28 +81,99 @@ def _sim_facts(config: str) -> Dict[str, Any]:
             "sim_why": safe_detail(why) if why else ""}
 
 
-def _robot_configs() -> list:
-    """The built-in robot configs with a short summary each."""
-    from hirobot import load_embodiment
+def _layer_types(config: str) -> list:
+    """The ``type`` of each layer in ``config``'s ``layers:`` (``["wbc"]`` for hiWBC)."""
+    from hirobot.loading.tree import load_robot
+
+    try:
+        return [str(s.get("type", "?")) for s in load_robot(config).layers]
+    except Exception:  # noqa: BLE001 - the embodiment error is reported already
+        return []
+
+
+def _plugin_configs() -> Dict[str, str]:
+    """Name -> file of robot configs other packages ship: hiWBC's ``robot_configs()``.
+
+    A stand-in until hiRobot 0.0.9 lists them itself (its ``hirobot.configs`` entry
+    point); a name hiRobot already lists is skipped here.
+    """
+    try:
+        from hiwbc import robot_configs
+    except ImportError:
+        return {}
+    try:
+        return {str(k): str(v) for k, v in robot_configs().items()}
+    except Exception as e:  # noqa: BLE001 - a broken plugin must not hide the built-ins
+        logger.warning("hiwbc.robot_configs() failed: %s", e)
+        return {}
+
+
+def _config_ref(name: str) -> str:
+    """What to build for the config ``name`` from the picker: a plugin config's file."""
+    return _plugin_configs().get(name, name)
+
+
+def _picker_refs() -> motion.Refs:
+    """``(name, ref)`` of each robot config hiRobot lists, then those plugins ship."""
     from hirobot import available_configs
 
+    refs = {n.split("/", 1)[1]: n.split("/", 1)[1] for n in available_configs("robots")}
+    for n, path in _plugin_configs().items():
+        refs.setdefault(n, path)
+    return tuple(refs.items())
+
+
+def _motion_index() -> Dict[str, List[Dict[str, Any]]]:
+    """:func:`hiapp.motion.motion_index` of the picker's configs."""
+    return motion.motion_index(_picker_refs())
+
+
+def _robot_configs() -> list:
+    """The picker: each robot config with a short summary, its motion controls folded in.
+
+    A motion control of a listed config (:mod:`hiapp.motion`) is not listed itself; its
+    base lists it under ``motion``. A ``wbc`` config with no listed base stays.
+    """
+    from hirobot import load_embodiment
+
+    index = _motion_index()
     out = []
-    for name in available_configs("robots"):
-        short = name.split("/", 1)[1]
+    for short, ref in _picker_refs():
+        if short not in index:
+            continue
         try:
-            emb = load_embodiment(short)
+            emb = load_embodiment(ref)
         except Exception as e:  # noqa: BLE001 - list it, say why it does not load
-            out.append({"name": short, "error": str(e)})
+            out.append({"name": short, "error": str(e), "motion": []})
             continue
         out.append({
-            "name": short, "robot": emb.name,
+            "name": short, "robot": emb.name, "layers": _layer_types(ref),
             "kind": getattr(emb.kind, "value", str(emb.kind)),
             "dofs": emb.num_dofs, "floating_base": bool(emb.floating_base),
             "cameras": [c.name for c in emb.cameras],
             "end_effectors": [e.name for e in emb.end_effectors],
-            **_sim_facts(short),
+            **_sim_facts(ref),
+            "motion": [o["id"] for o in index[short]],
         })
     return out
+
+
+def _motion_facts(s: Session) -> Dict[str, Any]:
+    """``GET /api/motion`` for the session ``s``."""
+    index = _motion_index()
+    name = getattr(s, "name", s.config)
+    base = motion.base_of(name, index)
+    options: List[Dict[str, Any]] = []
+    sibling = None
+    if base is not None:
+        refs = _picker_refs()
+        options = [motion.joint_option(motion.joint_names(dict(refs)[base])), *index[base]]
+        sibling = motion.sibling(base, index, motion.robot_names(refs))
+    real = s.mode != "sim"
+    return {"base": base, "active": motion.active(name, index), "options": options,
+            "sibling": sibling, "switchable": not real, "reason": "real" if real else None,
+            "why": ("real robot: motion control switches only in simulation in this version"
+                    if real else "")}
 
 
 #: API paths open without logging in (the login page needs them).
@@ -221,18 +302,42 @@ def create_app(users: Optional[UserStore] = None, session_factory=Session,
         s = state["session"]
         return {"connected": False} if s is None else {"connected": True, **s.describe()}
 
-    @app.post("/api/session")
-    def connect(req: ConnectRequest):
-        if req.mode not in MODES:
-            raise HTTPException(400, f"mode must be one of {MODES}")
+    def reconnect(name: str, mode: str, overrides: Optional[Dict[str, Any]]) -> Session:
+        """Close the session there is and connect to the picker config ``name``."""
         with lock:
             if state["session"] is not None:
                 state["session"].close()
                 state["session"] = None
             models.drop()
-            s = session_factory(req.config, req.mode, req.overrides or None)
+            s = session_factory(_config_ref(name), mode, overrides)
+            s.name, s.motion = name, motion.active(name, _motion_index())
             s.start()
             state["session"] = s
+        return s
+
+    @app.post("/api/session")
+    def connect(req: ConnectRequest):
+        if req.mode not in MODES:
+            raise HTTPException(400, f"mode must be one of {MODES}")
+        s = reconnect(req.config, req.mode, req.overrides or None)
+        return {"connected": True, **s.describe()}
+
+    @app.get("/api/motion")
+    def get_motion():
+        """The motion controls of the session's robot and whether the page may switch."""
+        return _motion_facts(session())
+
+    @app.post("/api/motion")
+    def set_motion(req: MotionRequest):
+        """Reconnect to the base config (``"none"``) or one of its motion controls, in sim."""
+        s = session()
+        facts = _motion_facts(s)
+        if not facts["switchable"]:
+            raise HTTPException(403, facts["why"])
+        if req.id not in [o["id"] for o in facts["options"]]:
+            raise HTTPException(400, f"{facts['base']!r} has no motion control {req.id!r}")
+        target = facts["base"] if req.id == motion.NONE else req.id
+        s = reconnect(target, s.mode, s.overrides)
         return {"connected": True, **s.describe()}
 
     @app.delete("/api/session")
@@ -259,6 +364,12 @@ def create_app(users: Optional[UserStore] = None, session_factory=Session,
     @app.post("/api/targets")
     def targets(req: TargetsRequest):
         checked(lambda: session().set_targets(req.targets))
+        return {"ok": True}
+
+    @app.post("/api/velocity")
+    def velocity(req: VelocityRequest):
+        """Walk a whole-body-controlled robot; the page repeats it while a key is held."""
+        checked(lambda: session().set_velocity(req.velocity))
         return {"ok": True}
 
     @app.post("/api/align")
@@ -406,7 +517,8 @@ def create_app(users: Optional[UserStore] = None, session_factory=Session,
         s = session()
         m = model_of(s)
         snap = s.snapshot()
-        pose = m.pose(snap.get("joint_pos"), model3d.quat_from_rpy(snap.get("base_rpy")))
+        pose = m.pose(snap.get("joint_pos"), model3d.quat_from_rpy(snap.get("base_rpy")),
+                      snap.get("base_position"))
         return {"key": m.key, "t": snap["t"],
                 "pose": [[round(float(v), 5) for v in row] for row in pose]}
 

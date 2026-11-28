@@ -19,8 +19,9 @@
 <body>
   <header class="topbar" id="topbar">
     <div class="brand"><img src="/static/img/logo.png" alt="hiApp" title="hiApp" width="30" height="30"></div>
-    <!-- Connection control: no robot -> the picker; with a robot (desktop) a menu (switch /
-         disconnect). On a phone the menu is hidden and the pill taps through to the picker. -->
+    <!-- Connection control: no robot -> the picker; with a robot a menu (switch / reset /
+         disconnect), on a phone too. Reset (clear an e-stop, line up again) is rare and asks
+         first, so it sits here rather than next to the walk pad. -->
     <div class="pill-wrap" id="connect-wrap">
       <div class="robot-pill" id="robot-pill" role="button" aria-haspopup="menu" data-i18n-title="top.switch_robot">
         <span class="dot"></span><span id="robot-name"></span>
@@ -29,6 +30,7 @@
       </div>
       <div class="menu" id="connect-menu" role="menu">
         <button role="menuitem" id="mi-switch" data-i18n="top.switch_robot">Switch robot</button>
+        <button role="menuitem" id="mi-reset" data-i18n="ov.reset">Reset</button>
         <button role="menuitem" id="mi-disconnect" class="danger" data-i18n="top.disconnect">Disconnect</button>
       </div>
     </div>
@@ -73,6 +75,7 @@
       <div class="nav-group" data-i18n="nav.robot">Robot</div>
       <a data-page="overview" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></i><span data-i18n="nav.overview">Overview</span></a>
       <a data-page="info" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none"/></svg></i><span data-i18n="nav.info">Info</span></a>
+      <a data-page="motion" class="needs-session motion-off"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M12 7v6l-3 7M12 13l3 7M7 10h10"/></svg></i><span data-i18n="nav.motion">Motion</span></a>
       <a data-page="cameras" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i><span data-i18n="nav.cameras">Cameras</span></a>
       <a data-page="joints" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="17" r="2"/></svg></i><span data-i18n="nav.joints">Joints</span></a>
       <a data-page="skills" class="needs-session"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg></i><span data-i18n="nav.skills">Skills</span></a>
@@ -103,23 +106,21 @@
 
       <!-- Overview -->
       <section class="page" id="page-overview">
-        <div class="page-head row">
-          <h1 id="ov-title">Overview</h1>
-          <div class="spacer"></div>
-          <button class="btn" id="btn-hold" data-control data-i18n="ov.hold">Hold</button>
-          <button class="btn" id="btn-reset" data-i18n="ov.reset">Reset</button>
-        </div>
-        <!-- Desktop: a narrow left info column (robot, base attitude, parts stacked) and a wide
-             media region. The region is a Zoom-style stage + rail: the active source fills the
-             big stage, every other source is a thumbnail in the right rail; clicking a thumbnail
-             swaps it onto the stage. The 3D model and the camera tiles are built in app.js so they
-             can move between stage and rail (the 3D canvas and MJPEG streams survive the move).
-             Narrower windows: the left panels stack, then the stage, then the rail as a strip. -->
+        <!-- No page title: the robot's name is in the top bar and the status bar, its details on
+             the Info page, and a title row here only pushed the floats down. -->
+        <!-- The media region is a Zoom-style stage + rail: the active source fills the big
+             stage, every other source is a thumbnail in the rail; clicking a thumbnail swaps it
+             onto the stage. The 3D model and the camera tiles are built in app.js so they can
+             move between stage and rail (the 3D canvas and MJPEG streams survive the move).
+             Wide windows: the stage fills the region, the info card floats left, the rail top
+             right and the control dock bottom right. Narrower: the stage (dock at its
+             bottom-right), then the rail as a strip, then the info card. -->
         <div class="grid-ov">
           <div class="ov-stagewrap">
             <div class="ov-stage" id="ov-stage"></div>
-            <!-- Right side: the camera rail on top, then one merged panel holding base attitude
-                 and parts below it. Both float over the full-bleed stage on wide windows. -->
+            <!-- The camera rail, then one panel holding base attitude and the joints UI. On wide
+                 windows each floats over the full-bleed stage on its own (rail right, panel
+                 left, scrolling); on a short desktop window they form a column right of the stage. -->
             <div class="ov-side">
               <div class="ov-rail" id="ov-rail"></div>
               <div class="panel ov-info">
@@ -131,17 +132,32 @@
                     <circle r="54" class="ring"/><path d="M-26 0h16l4 6 4-6h16" class="plane"/></svg>
                   <div class="kv ov-rpy" id="ov-rpy"></div>
                 </div>
-                <!-- Roll / pitch / yaw over the last 10 s (degrees); the swatches in #ov-rpy are
-                     its legend. Hidden for a fixed base. Drawn by drawOvChart(). -->
-                <div class="ov-ch ov-att" id="ov-att" hidden>
-                  <div class="ov-ch-h muted" data-i18n="ov.att_cap">Base attitude (°), last 10 s</div><canvas></canvas></div>
-                <h4 class="ov-info-sub" data-i18n="ov.parts">Parts</h4>
-                <div id="ov-parts" class="parts"></div>
-                <!-- One small chart per joint group (built by renderOvParts, drawn by drawOvChart):
-                     joint angles of the last 10 s, each with a legend of live values. -->
-                <div class="ov-charts" id="ov-charts"></div>
-                <div class="muted ov-chart-cap" id="ov-chart-cap"></div>
+                <!-- The joints UI (#joints-body) lives here while the home page shows; go() moves it
+                     back to #page-joints when that route is opened directly. -->
+                <div class="ov-jhost" id="ov-jhost"></div>
               </div>
+            </div>
+            <!-- Control dock: floats at the stage's bottom-right (wide windows and tablets), or
+                 fixed above the tab bar on a phone. Holds the walk pad (whole-body-controlled
+                 robots only) and Hold; Reset lives in the robot menu. -->
+            <div class="panel ov-dock" id="ov-dock">
+              <!-- Walk pad: shown for a whole-body-controlled robot (session.walking). Keys W/S
+                   forward/back, A/D sideways, Q/E turn; the buttons do the same for touch. -->
+              <div class="walk" id="walk" hidden>
+                <span class="muted walk-hint" data-i18n="walk.hint">W/S forward·back, A/D sideways, Q/E turn</span>
+                <div class="walk-pad">
+                  <button class="btn small" data-walk="q" data-control data-i18n-title="walk.turn_left">⟲</button>
+                  <button class="btn small" data-walk="w" data-control data-i18n-title="walk.forward">▲</button>
+                  <button class="btn small" data-walk="e" data-control data-i18n-title="walk.turn_right">⟳</button>
+                  <button class="btn small" data-walk="a" data-control data-i18n-title="walk.left">◀</button>
+                  <button class="btn small" data-walk="s" data-control data-i18n-title="walk.back">▼</button>
+                  <button class="btn small" data-walk="d" data-control data-i18n-title="walk.right">▶</button>
+                </div>
+                <label class="walk-speed"><span data-i18n="walk.speed">Speed</span>
+                  <input type="range" id="walk-speed" min="0.2" max="1" step="0.1" value="0.5" data-control></label>
+                <span class="num walk-v" id="walk-v">—</span>
+              </div>
+              <button class="btn" id="btn-hold" data-control data-i18n="ov.hold">Hold</button>
             </div>
           </div>
         </div>
@@ -165,8 +181,8 @@
 
       <!-- Joints -->
       <section class="page" id="page-joints">
-        <!-- Wrapped so the whole joints UI can be moved onto the home stage: clicking the home
-             page's base-attitude + parts panel shows it there (its own nav item is hidden). -->
+        <!-- Wrapped so the whole joints UI can move into the home page's info card (#ov-jhost),
+             where it normally lives; its own nav item is hidden, the route still works. -->
         <div id="joints-body">
         <div class="page-head row">
           <h1 data-i18n="nav.joints">Joints</h1>
@@ -192,6 +208,14 @@
       <section class="page" id="page-cameras">
         <div class="page-head"><h1 data-i18n="nav.cameras">Cameras</h1></div>
         <div class="cams" id="cams"></div>
+      </section>
+
+      <!-- Motion control: joint control or one of the base config's whole-body controllers -->
+      <section class="page" id="page-motion">
+        <div class="page-head"><h1 data-i18n="motion.title">Motion control</h1>
+          <p class="muted" id="motion-sub"></p></div>
+        <div id="motion-banners"></div>
+        <div class="motion-cards" id="motion-cards"></div>
       </section>
 
       <!-- Skills -->

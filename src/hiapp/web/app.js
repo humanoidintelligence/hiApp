@@ -15,7 +15,6 @@ const S = {
   selJoint: null, history: [], dragging: new Set(), page: "connect", user: null,
   lastMsg: null, stalled: false,  // performance.now() of the last WebSocket message
   ovActive: "3d", ovTiles: null,  // overview stage: key of the source on the stage; tile cache
-  ovGroup: "", ovHist: [],  // home panel mini chart: joint group shown ("" = all); position samples
 };
 
 // ------------------------------------------------------------------ API
@@ -50,6 +49,9 @@ const alertText = (a) => {
 };
 const kindLabel = (k) => (hasT("kind." + k) ? t("kind." + k) : k);
 const SEP = () => t("common.sep");
+// The picker's name for the session's config: a plugin config (hiWBC's g1_sonic) is built
+// from its file, and `config` is that path; `config_name` is what the user picked.
+const cfgName = (s) => s.config_name || s.config;
 
 // Dates and times in the UI language, not the browser's.
 const locale = () => (window.getLang() === "zh" ? "zh-CN" : "en");
@@ -103,12 +105,13 @@ function go(page) {
   if (page === "users") loadUsers();
   if (page === "overview") updateOverview();
   if (page === "info") renderMonitor();
+  if (page === "motion") { renderMotion(); if (!motionP) loadMotion(); }
   if (page === "data") loadDatasets();
-  // The joints UI can be borrowed by the home stage. Reaching its own page (its route still works
-  // even with the nav item hidden) takes it back: re-home #joints-body and drop it off the stage.
-  if (page === "joints") {
-    const body = $("#joints-body"); if (body) $("#page-joints").append(body);
-    if (S.ovActive === "joints") { S.ovActive = "3d"; renderStage(); }
+  // The joints UI lives in the home page's info card; its own page (the route still works with
+  // the nav item hidden) takes it back while it shows.
+  if (page === "overview" || page === "joints") {
+    const body = $("#joints-body");
+    if (body) (page === "joints" ? $("#page-joints") : $("#ov-jhost")).append(body);
     updateJoints();
   }
   sync3d();
@@ -116,6 +119,12 @@ function go(page) {
 $$("[data-page]").forEach((a) => a.addEventListener("click", () => {
   if (!a.classList.contains("disabled")) go(a.dataset.page);
 }));
+// An edited address or a #page link routes too. go() itself writes the hash with replaceState,
+// which fires no hashchange, so this does not loop; S.page skips a hash already shown.
+window.addEventListener("hashchange", () => {
+  const want = location.hash.slice(1);
+  if (S.started && want && want !== S.page && $("#page-" + want)) go(want);
+});
 
 // ------------------------------------------------------------------ connect page
 
@@ -124,12 +133,21 @@ async function loadConfigs() {
   S.configs = await api("/api/configs");
   renderConfigs();
 }
+// Search text: lower case, with space, "_" and "-" alike ("h1 inspire" finds unitree_h1_inspire).
+const searchNorm = (x) => String(x || "").toLowerCase().replace(/[\s_-]+/g, " ").trim();
+// A config matches when every word of the query is in its name, robot id ("unitree-g1") or kind
+// (as shown, and the raw "humanoid" / "arm").
+function configMatches(c, q) {
+  if (!q) return true;
+  const hay = searchNorm([c.name, c.robot, c.kind, kindLabel(c.kind)].join(" "));
+  return q.split(" ").every((w) => hay.includes(w));
+}
 function renderConfigs() {
-  const q = $("#config-search").value.toLowerCase();
+  const q = searchNorm($("#config-search").value);
   const box = $("#config-cards");
   box.innerHTML = "";
   for (const c of S.configs) {
-    if (q && !c.name.toLowerCase().includes(q)) continue;
+    if (!configMatches(c, q)) continue;
     if (kindFilter && c.kind !== kindFilter) continue;
     const card = document.createElement("div");
     card.className = "card";
@@ -142,6 +160,8 @@ function renderConfigs() {
         <span class="tag">${t("connect.n_joints", { n: c.dofs })}</span>
         ${c.cameras.length ? `<span class="tag">${t("connect.n_cameras", { n: c.cameras.length })}</span>` : ""}
         ${c.end_effectors.length ? `<span class="tag">${t("connect.n_ees", { n: c.end_effectors.length })}</span>` : ""}
+        ${(c.layers || []).includes("wbc") ? `<span class="tag" title="${t("connect.wbc_title")}">${t("connect.wbc")}</span>` : ""}
+        ${c.motion && c.motion.length ? `<span class="tag" title="${esc(c.motion.join(", "))}">${t("connect.motion_n", { n: c.motion.length })}</span>` : ""}
         ${c.sim ? `<span class="tag simtag">MuJoCo</span>` : ""}`}
       </div>`;
     if (!c.error) card.addEventListener("click", () => openConnect(c));
@@ -156,7 +176,7 @@ $$("#kind-filter button").forEach((b) => b.addEventListener("click", () => {
   kindFilter = b.dataset.kind; renderConfigs();
 }));
 
-function openConnect(c) {
+function openConnect(c, page = "overview") {
   const dlg = $("#dlg-connect");
   $("#dc-title").textContent = c.name;
   $("#dc-sub").textContent = t("dc.sub", { robot: c.robot, n: c.dofs }) + " · "
@@ -186,13 +206,17 @@ function openConnect(c) {
     localStorage.setItem("hiapp.last." + c.name, JSON.stringify({ mode, nic }));
     const overrides = mode !== "sim" && nic
       ? { body: { driver: { network_interface: nic } } } : {};
-    toast(t("toast.connecting", { name: c.name }));
-    try {
-      S.session = await api("/api/session", { method: "POST", body: { config: c.name, mode, overrides } });
-      onSession(); go("overview");
-    } catch (e) { toast(errText(e), true); }
+    await connectConfig(c.name, mode, overrides, page);
   };
   dlg.showModal();
+}
+// Connect to the picker config `name`, then open `page`.
+async function connectConfig(name, mode, overrides, page = "overview") {
+  toast(t("toast.connecting", { name }));
+  try {
+    S.session = await api("/api/session", { method: "POST", body: { config: name, mode, overrides } });
+    onSession(); go(page);
+  } catch (e) { toast(errText(e), true); if (S.page === "motion") renderMotion(); }
 }
 
 // ------------------------------------------------------------------ confirm dialog
@@ -216,35 +240,46 @@ function onSession() {
   document.body.classList.toggle("has-session", !!s);
   $$(".sidenav a.needs-session").forEach((a) => a.classList.toggle("disabled", !s));
   $("#robot-pill").classList.toggle("live", !!s);
-  $("#robot-name").textContent = s ? s.config : t("top.not_connected");
+  $("#robot-name").textContent = s ? cfgName(s) : t("top.not_connected");
   const tag = $("#mode-tag");
   tag.className = "mode-tag" + (s ? " " + s.mode : "");
-  tag.textContent = s ? t("mode." + s.mode) + (s.sim_backend ? " · " + t("sim." + s.sim_backend) : "") : "";
+  // The backend part is its own span so a phone can drop it and keep room for the name.
+  tag.textContent = s ? t("mode." + s.mode) : "";
+  if (s && s.sim_backend) {
+    const be = document.createElement("span");
+    be.className = "mode-be";
+    be.textContent = " · " + t("sim." + s.sim_backend);
+    tag.append(be);
+  }
   tag.title = s && s.sim_backend === "toy" ? t("sim.toy_why", { why: s.sim_error || "—" }) : "";
   $("#topbar").className = "topbar" + (s ? " mode-" + s.mode : "");
   $("#btn-claim").classList.toggle("show", !!s && s.mode !== "view");
+  // Reset needs control, which a read-only connection never gets.
+  $("#mi-reset").hidden = !s || s.mode === "view";
   // Phone: the connect page shows the current robot with a disconnect button.
   $("#connect-current").innerHTML = s
-    ? `<span class="mode-tag ${s.mode}">${tag.textContent}</span><b>${s.config}</b>
+    ? `<span class="mode-tag ${s.mode}">${tag.textContent}</span><b title="${esc(s.config)}">${esc(cfgName(s))}</b>
        <button class="btn small" id="btn-disconnect2">${t("connect.disconnect_short")}</button>` : "";
   if (s) $("#btn-disconnect2").addEventListener("click", disconnect);
-  S.history = []; S.selJoint = null; S.ovHist = []; S.ovGroup = "";
+  S.history = []; S.selJoint = null;
+  $("#horizon-g").removeAttribute("transform");
+  // The status bar's robot name otherwise waits for the next stream frame (none after a disconnect).
+  $("#sb-conn").textContent = "● " + (s ? cfgName(s) : t("top.not_connected"));
   resetModel3d();
   if (s) { renderOverview(); buildJoints(); renderSkills(); }
+  S.motion = null; motionNav(); loadMotion();
 }
 
 async function disconnect() {
   await api("/api/session", { method: "DELETE" });
   S.session = null; S.obs = null; onSession(); go("connect");
 }
-// Robot pill: no robot -> the picker; with a robot -> a menu (switch robot / disconnect).
-// On a phone the menu is hidden (CSS) and every click falls through to the picker.
+// Robot pill: no robot -> the picker; with a robot -> a menu (switch robot / reset /
+// disconnect), on a phone as well as on a desktop.
 const closeMenu = () => $("#connect-wrap").classList.remove("open");
-// A phone has no dropdown (the menu is hidden); the pill always opens the picker there.
-const PHONE = matchMedia("(max-width: 760px)");
 $("#robot-pill").addEventListener("click", (e) => {
   e.stopPropagation();
-  if (!S.session || PHONE.matches) { go("connect"); return; }
+  if (!S.session) { go("connect"); return; }
   $("#connect-wrap").classList.toggle("open");
 });
 $("#mi-switch").addEventListener("click", () => { closeMenu(); go("connect"); });
@@ -257,12 +292,6 @@ document.addEventListener("click", (e) => { if (!e.target.closest("#connect-wrap
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
 // Fold the joint chart (used on a phone, where it sits above the list).
 $("#chart-head").addEventListener("click", () => $(".chart-panel").classList.toggle("folded"));
-
-// The home page's merged base-attitude + parts panel opens the joints UI (its own nav item is
-// hidden): instead of switching pages, the whole joints body moves onto the home stage, in the
-// big space left of the floating right column. Clicking a camera/3D thumbnail switches back.
-function showJointsOnStage() { S.ovActive = "joints"; renderStage(); updateJoints(); }
-$(".ov-info").addEventListener("click", showJointsOnStage);
 
 $("#btn-claim").addEventListener("click", async () => {
   if (S.obs && S.obs.control) { await act("/api/release", {}, t("toast.released")); return; }
@@ -282,7 +311,7 @@ const doReset = async () => {
   if (!(await confirmReal(t("ov.reset"), t("cf.reset_body")))) return;
   await act("/api/reset", {}, t("toast.reset"));
 };
-$("#btn-reset").addEventListener("click", doReset);
+$("#mi-reset").addEventListener("click", () => { closeMenu(); doReset(); });
 $("#btn-veil-reset").addEventListener("click", doReset);
 $("#btn-hold").addEventListener("click", () => act("/api/hold", {}, t("toast.hold")));
 
@@ -291,19 +320,18 @@ $("#btn-hold").addEventListener("click", () => act("/api/hold", {}, t("toast.hol
 // textOnly: a language switch; leave the camera streams open.
 function renderOverview(textOnly = false) {
   const s = S.session;
-  $("#ov-title").textContent = s.name;
   const modes = s.action_modes.join(" · ") || "—";
   // A narrow panel cuts long values with an ellipsis; the title keeps the full text.
   const v = (x) => `<b title="${esc(x)}">${x}</b>`;
   $("#ov-facts").innerHTML = `<h3>${t("nav.robot")}</h3><div class="kv">
-    <span>${t("ov.config")}</span>${v(s.config)}
+    <span>${t("ov.config")}</span>${v(esc(cfgName(s)))}
     <span>${t("ov.kind")}</span>${v(kindLabel(s.kind) + (s.floating_base ? t("ov.floating") : ""))}
     <span>${t("nav.joints")}</span>${v(s.joints.length)}
     <span>${t("ov.control_hz")}</span>${v(`${s.control_hz} Hz`)}
     <span>${t("ov.action_modes")}</span>${v(modes)}
     <span>${t("ov.ees")}</span>${v(s.end_effectors.join(SEP()) || "—")}
     <span>${t("ov.driver")}</span>${v(s.simulated ? t("ov.driver_sim") : t("ov.driver_real"))}</div>`;
-  renderOvParts();
+  renderOvAttitude();
   if (textOnly) { relabelOvTiles(); return; }
   buildOvTiles();
   renderStage();
@@ -317,7 +345,7 @@ function renderOverview(textOnly = false) {
 const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 const mk = (tag, text, cls) => { const e = el(tag, cls); e.textContent = text; return e; };
 function tileKeys() {
-  return ["3d", ...(S.session ? S.session.cameras : []).map((c) => `cam:${c}`), "joints"];
+  return ["3d", ...(S.session ? S.session.cameras : []).map((c) => `cam:${c}`)];
 }
 function buildOvTiles() {
   const keys = tileKeys();
@@ -333,12 +361,6 @@ function buildOvTiles() {
     tile.append(camView(c));
     tiles.set(`cam:${c}`, { key: `cam:${c}`, name: c, el: tile });
   }
-  // Joints tile: an empty wrapper. The real #joints-body (built once by buildJoints) is parked in
-  // #page-joints and only moved into this wrapper while it is the active stage source (see
-  // renderStage), so its global selectors keep resolving when it is off-stage. No rail thumbnail
-  // (no preview makes sense); the merged info panel is how you reach it.
-  const jt = el("div", "ov-tile ov-tile-joints");
-  tiles.set("joints", { key: "joints", name: t("nav.joints"), el: jt, norail: true });
   S.ovTiles = tiles;
   if (!tiles.has(S.ovActive)) S.ovActive = "3d";
 }
@@ -348,24 +370,24 @@ function renderStage() {
   const stage = $("#ov-stage"), rail = $("#ov-rail");
   if (!S.ovTiles || !stage) return;
   const active = S.ovTiles.get(S.ovActive) || S.ovTiles.get("3d");
-  // Caption over the stage names the source and, for 3D, how to drive it.
+  // Caption over the stage names the source and, for 3D, how to drive it, ending in the 3D
+  // view's reset-view button (on the home page it lives here, not over the scene's corner).
   const cap = el("div", "ov-stage-cap");
   cap.append(mk("b", active.name));
-  if (active.key === "3d") cap.append(mk("span", t("m3d.hint"), "muted"));
-  // Mark the stage by source kind: a camera is a framed image (left-aligned, clear of the right
-  // column); joints is a scrolling panel. The 3D scene is the default full-bleed layer.
-  const kind = active.key === "joints" ? "joints" : active.key === "3d" ? "" : "cam";
-  stage.classList.toggle("cam", kind === "cam");
-  stage.classList.toggle("joints", kind === "joints");
-  // The joints tile carries its own caption (its page head); the floating stage caption would
-  // only duplicate it, so drop it there. Move #joints-body into the active tile, or park it back
-  // in #page-joints when another source takes the stage, so its global selectors keep resolving.
-  const body = $("#joints-body");
-  if (body) (active.key === "joints" ? active.el : $("#page-joints")).append(body);
-  stage.replaceChildren(...(kind === "joints" ? [active.el] : [active.el, cap]));
+  if (active.key === "3d") {
+    const rb = el("button", "ov-cap-reset"); rb.type = "button";
+    rb.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg>`;
+    rb.append(mk("span", t("m3d.reset")));
+    rb.addEventListener("click", () => { if (M3.viewer) M3.viewer.reset(); });
+    cap.append(mk("span", t("m3d.hint"), "muted"), rb);
+  }
+  // Mark a camera on the stage: a framed image, clear of the floating panels. The 3D scene is
+  // the default full-bleed layer.
+  stage.classList.toggle("cam", active.key !== "3d");
+  stage.replaceChildren(active.el, cap);
   const thumbs = [];
   for (const [key, tile] of S.ovTiles) {
-    if (key === active.key || tile.norail) continue;
+    if (key === active.key) continue;
     const th = el("button", "ov-thumb"); th.type = "button";
     th.title = tile.name; th.setAttribute("aria-label", tile.name);
     th.append(tile.el, mk("span", tile.name, "ov-thumb-cap"));
@@ -383,10 +405,7 @@ function relabelOvTiles() {
   renderStage();
 }
 
-// The home panel's part chips: "All" first, then the joint groups from head to feet. Each group
-// has a small chart of its joints (last 10 s, own y-range) with a legend of live values. "All"
-// shows every chart; a chip (S.ovGroup) shows only that group's chart, taller. A chip or legend
-// click stays in the panel; any other click on it opens the joints UI (showJointsOnStage).
+// Joint groups in body order, head to feet (the Joints UI's cards follow it).
 const GROUP_ORDER = ["head", "left arm", "right arm", "arm", "left hand", "right hand", "hand",
   "waist", "left leg", "right leg", "leg", "joints"];
 const groupRank = (g) => {
@@ -396,153 +415,24 @@ const groupRank = (g) => {
   const j = GROUP_ORDER.findIndex((x) => g.endsWith(" " + x));
   return GROUP_ORDER.length + (j < 0 ? GROUP_ORDER.length : j);
 };
-function ovGroups(s) {
-  return [...groupsOf(s)].sort((a, b) => groupRank(a[0]) - groupRank(b[0]));
-}
-// At most OV_LINES lines per chart, so the 8-colour palette never repeats inside one chart and a
-// 7-joint arm stays whole; a bigger group is split into numbered charts.
-const OV_LINES = 7;
-function ovCharts(s) {
-  const out = [];
-  for (const [g, idx] of ovGroups(s)) {
-    const n = Math.ceil(idx.length / OV_LINES);
-    for (let k = 0; k < n; k++) {
-      out.push({ g, idx: idx.slice(k * OV_LINES, (k + 1) * OV_LINES),
-        label: groupLabel(g) + (n > 1 ? ` ${k + 1}/${n}` : "") });
-    }
-  }
-  return out;
-}
-// Signed number with a sign slot (U+2212 minus, U+2007 figure space), so digits stay put.
-const ovNum = (v, d) => {
-  if (v == null || !Number.isFinite(v)) return "—";
-  const a = Math.abs(v).toFixed(d);
-  return (v < 0 && +a !== 0 ? "−" : " ") + a;
-};
-const swatch = (k) => `<i class="ov-sw" style="background: var(--s${(k % 8) + 1})"></i>`;
-function renderOvParts() {
-  const s = S.session;
-  const groups = ovGroups(s);
-  if (S.ovGroup && !groups.some(([g]) => g === S.ovGroup)) S.ovGroup = "";
-  S.ovHi = null;
-  const chip = (g, label, n) => `<button type="button" class="part${(S.ovGroup || "") === g ? " on" : ""}"
-    data-group="${esc(g)}"><b>${label}</b><span class="muted">${n}</span></button>`;
-  $("#ov-parts").innerHTML = chip("", t("ov.all_parts"), s.joints.length)
-    + groups.map(([g, idx]) => chip(g, groupLabel(g), idx.length)).join("");
-  $$("#ov-parts button[data-group]").forEach((b) => b.addEventListener("click", (e) => {
-    e.stopPropagation();
-    S.ovGroup = b.dataset.group;
-    $$("#ov-parts button").forEach((x) => x.classList.toggle("on", x === b));
-    showOvCharts(); drawOvChart();
-  }));
-  // One chart per group: a title, the canvas, then a 2-column legend (swatch, short name, live
-  // value; the full joint name in the tooltip). Clicking a legend entry brings its line forward.
-  const charts = ovCharts(s);
-  $("#ov-charts").innerHTML = charts.map((c) => `<div class="ov-ch" data-group="${esc(c.g)}">
-    <div class="ov-ch-h">${esc(c.label)}</div><canvas data-idx="${c.idx.join(",")}"></canvas>
-    <div class="ov-lg">${c.idx.map((i, k) => `<button type="button" class="ov-lg-i" data-i="${i}"
-      title="${esc(s.joints[i].name)}">${swatch(k)}<span class="n">${esc(shortJointName(s.joints[i].name, c.g))}</span>
-      <span class="v">—</span></button>`).join("")}</div></div>`).join("");
-  $$("#ov-charts .ov-lg-i").forEach((b) => b.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const i = +b.dataset.i;
-    S.ovHi = S.ovHi === i ? null : i;
-    $$("#ov-charts .ov-lg-i").forEach((x) => x.classList.toggle("dim", S.ovHi != null && +x.dataset.i !== S.ovHi));
-    drawOvChart();
-  }));
-  // Base attitude: roll / pitch / yaw beside the horizon, each with its line's swatch (this is
-  // the attitude chart's legend). Built once; updateOverview only sets the numbers.
+// The info card's base attitude: roll / pitch / yaw beside the horizon. Built once;
+// updateOverview fills the values. A fixed base never tilts, so its horizon would be a constant
+// level ball: it is hidden and only "Fixed base" shows. The horizon starts level for each robot
+// (the previous one's last tilt would linger until the first frame).
+function renderOvAttitude() {
   const rpy = ["ov.roll", "ov.pitch", "ov.yaw"];
-  $("#ov-rpy").innerHTML = s.floating_base
-    ? rpy.map((k, n) => `<span>${swatch(n)}${t(k)}</span><b class="num" data-k="${n}">—</b>`).join("")
+  const free = !!S.session.floating_base;
+  $(".ov-info .attitude").classList.toggle("fixed", !free);
+  $("#ov-rpy").innerHTML = free
+    ? rpy.map((k, n) => `<span>${t(k)}</span><b class="num" data-k="${n}">—</b>`).join("")
     : `<span class="muted">${t("ov.fixed_base")}</span>`;
-  $("#ov-att").hidden = !s.floating_base;
-  $("#ov-chart-cap").textContent = t("ov.chart_cap");
-  showOvCharts(); drawOvChart();
-}
-function showOvCharts() {
-  $$("#ov-charts .ov-ch").forEach((c) => {
-    const on = !S.ovGroup || c.dataset.group === S.ovGroup;
-    c.hidden = !on; c.classList.toggle("big", !!S.ovGroup && on);
-  });
-}
-
-// The last OV_N samples (20 Hz stream: 10 s) of joint positions and base attitude.
-const OV_N = 200;
-function pushOvHistory(o) {
-  if (!o.joint_pos) return;
-  S.ovHist.push({ q: o.joint_pos.slice(), r: o.base_rpy ? o.base_rpy.slice() : null });
-  if (S.ovHist.length > OV_N) S.ovHist.shift();
-}
-// The series palette (--s1..--s8, per theme in app.css), read once per theme.
-let OV_PAL = null;
-window.addEventListener("hiapp:theme", () => { OV_PAL = null; drawOvChart(); });
-function ovPalette() {
-  if (!OV_PAL) {
-    const cs = getComputedStyle(document.documentElement);
-    OV_PAL = Array.from({ length: 8 }, (_, k) => cs.getPropertyValue(`--s${k + 1}`).trim() || "#888");
-  }
-  return OV_PAL;
-}
-// One small multi-line chart: series k is get(row, keys[k]); its own y-range (at least minSpan),
-// the range's ends written top-left / bottom-left. hi: a key drawn on top, the others faded.
-function drawOvLines(c, keys, get, minSpan, digits, hi = null) {
-  const dpr = window.devicePixelRatio || 1, cw = c.clientWidth, ch = c.clientHeight;
-  if (!cw || !ch) return;
-  if (c.width !== Math.round(cw * dpr) || c.height !== Math.round(ch * dpr)) {
-    c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr);
-  }
-  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, ch);
-  const H = S.ovHist, col = chartColors(), pal = ovPalette();
-  let lo = Infinity, top = -Infinity;
-  for (const row of H) for (const k of keys) {
-    const v = get(row, k); if (v != null) { if (v < lo) lo = v; if (v > top) top = v; }
-  }
-  g.strokeStyle = col.grid; g.lineWidth = 1;
-  for (let k = 0; k <= 2; k++) {
-    const yy = 0.5 + Math.round(3 + k * (ch - 6) / 2);
-    g.beginPath(); g.moveTo(0, yy); g.lineTo(cw, yy); g.stroke();
-  }
-  if (!isFinite(lo)) return;
-  if (top - lo < minSpan) { const m = (top + lo) / 2; lo = m - minSpan / 2; top = m + minSpan / 2; }
-  const y = (v) => ch - 3 - ((v - lo) / (top - lo)) * (ch - 6);
-  const order = keys.map((key, k) => [key, k]);
-  if (hi != null) order.sort((a, b) => (a[0] === hi) - (b[0] === hi));  // highlighted last
-  g.lineWidth = 1.5; g.lineJoin = "round";
-  for (const [key, k] of order) {
-    g.strokeStyle = pal[k % 8];
-    g.globalAlpha = hi == null || key === hi ? 1 : 0.25;
-    g.beginPath(); let started = false;
-    H.forEach((row, n) => {
-      const v = get(row, key); if (v == null) return;
-      const x = (n + OV_N - H.length) / (OV_N - 1) * cw;
-      started ? g.lineTo(x, y(v)) : g.moveTo(x, y(v)); started = true;
-    });
-    g.stroke();
-  }
-  g.globalAlpha = 1;
-  g.fillStyle = col.text; g.font = "10px system-ui, sans-serif";
-  g.fillText(ovNum(top, digits), 3, 11); g.fillText(ovNum(lo, digits), 3, ch - 4);
-}
-function drawOvChart() {
-  if (!S.session || !$("#ov-charts")) return;
-  const last = S.ovHist[S.ovHist.length - 1];
-  for (const c of $$("#ov-charts .ov-ch")) {
-    if (c.hidden) continue;
-    const cv = $("canvas", c), keys = cv.dataset.idx.split(",").map(Number);
-    drawOvLines(cv, keys, (row, i) => row.q[i], 0.05, 2, S.ovHi);
-    if (last) $$(".ov-lg-i", c).forEach((b) => { $(".v", b).textContent = ovNum(last.q[+b.dataset.i], 2); });
-  }
-  const att = $("#ov-att");
-  if (att && !att.hidden) {
-    drawOvLines($("canvas", att), [0, 1, 2], (row, k) => (row.r ? row.r[k] * 180 / Math.PI : null), 2, 1);
-  }
 }
 
 function updateOverview() {
   const o = S.obs; if (!o) return;
-  pushOvHistory(o); drawOvChart();
-  const r = o.base_rpy;
+  // A fixed base keeps its level (hidden) horizon; frames still in flight from the previous
+  // robot would otherwise tilt it again.
+  const r = S.session && S.session.floating_base ? o.base_rpy : null;
   if (r) {
     $$("#ov-rpy b[data-k]").forEach((b) => { b.textContent = deg(r[+b.dataset.k]); });
     $("#horizon-g").setAttribute("transform",
@@ -569,6 +459,12 @@ function updateHealth() {
   const el = $("#tbh-state");
   el.querySelector("b").textContent = state;
   el.classList.toggle("bad", bad);
+  // Below desktop width the chips show only their icon, so the title carries the value.
+  for (const [id, key] of [["#tbh-battery", "h.battery"], ["#tbh-temp", "h.max_temp"],
+                           ["#tbh-state", "h.robot_state"]]) {
+    const chip = $(id);
+    chip.title = t(key) + ": " + chip.querySelector("b").textContent;
+  }
 }
 
 // ------------------------------------------------------------------ joints
@@ -627,13 +523,17 @@ const groupLabel = (g) => { const k = "group." + g.replace(/ /g, "_"); return ha
 function shortJointName(name, group = "") {
   const raw = String(name), g = String(group || "").toLowerCase();
   const side = (/^(left|right)\b/.exec(g) || [])[1];
-  let n = raw;
+  let n = raw, partSide = false;
   const slash = n.lastIndexOf("/");
   if (slash >= 0) {
     const pre = n.slice(0, slash).toLowerCase().replace(/[_/]/g, " ");
-    n = side && pre.split(" ").includes(side) || g.includes(pre) ? n.slice(slash + 1) : n.replace(/\//g, "_");
+    partSide = !!side && pre.split(" ").includes(side);
+    n = partSide || g.includes(pre) ? n.slice(slash + 1) : n.replace(/\//g, "_");
   }
-  if (side) n = n.replace(new RegExp(`^${side}_`, "i"), "");
+  // Inside a part that names the side, a side word in the joint's own name is local to the part
+  // (ALOHA's gripper is "left/left_finger" and "right/left_finger"): drop it too, so both read
+  // "finger". Otherwise only the group's own side is dropped.
+  if (side) n = n.replace(new RegExp(`^${partSide ? "(left|right)" : side}_`, "i"), "");
   n = n.replace(/_joint$/i, "").replace(/([a-z])(\d+)$/i, "$1_$2");
   let words = n.split(/[_\s]+/).filter(Boolean);
   const limb = g.split(" ").pop();
@@ -663,7 +563,8 @@ function buildJoints() {
   const s = S.session; const box = $("#joint-groups"); box.innerHTML = "";
   const groups = [...groupsOf(s)].sort((a, b) => groupRank(a[0]) - groupRank(b[0]));
   for (const [g, idx] of groups) {
-    const det = document.createElement("details"); det.className = "jgroup"; det.open = true; det.dataset.group = g;
+    // Collapsed by default (2026-11-28 user): the group titles fit on one screen; open what you need.
+    const det = document.createElement("details"); det.className = "jgroup"; det.dataset.group = g;
     const side = /^(left|right)\b/.exec(g); if (side) det.dataset.side = side[1];
     const gk = "group." + g.replace(/ /g, "_");
     det.innerHTML = `<summary><span class="caret" aria-hidden="true">▸</span><b${hasT(gk) ? ` data-i18n="${gk}"` : ""}>${esc(groupLabel(g))}</b><span
@@ -723,7 +624,12 @@ function filterJoints() {
   const hit = (r) => !q || (r.dataset.name || "").toLowerCase().replace(/_/g, " ").includes(q.replace(/_/g, " "))
     || $(".jn", r).textContent.toLowerCase().includes(q);
   $$(".jrow").forEach((r) => (r.style.display = hit(r) ? "" : "none"));
-  $$(".jgroup").forEach((g) => (g.style.display = $$(".jrow", g).some((r) => r.style.display !== "none") ? "" : "none"));
+  $$(".jgroup").forEach((g) => {
+    const any = $$(".jrow", g).some((r) => r.style.display !== "none");
+    g.style.display = any ? "" : "none";
+    // A search opens the groups it found something in, since they start collapsed.
+    if (q && any) g.open = true;
+  });
 }
 $("#joint-search").addEventListener("input", filterJoints);
 $("#btn-align").addEventListener("click", () => act("/api/align", {}, t("toast.aligned")));
@@ -733,6 +639,59 @@ $("#btn-zero").addEventListener("click", async () => {
     const [lo, hi] = j.limit || [-1, 1]; targets[j.name] = Math.min(Math.max(0, lo), hi);
   }
   act("/api/targets", { targets }, t("toast.zeroed"));
+});
+
+// ------------------------------------------------------------------ walking
+// A whole-body-controlled robot (session.walking) walks instead of taking joint targets.
+// While a key or pad button is held, [vx, vy, wz] (body frame) goes to /api/velocity every
+// 0.1 s, as a fraction (the speed slider) of the robot's velocity_limits; the server drops a
+// command older than 0.3 s, so a closed tab stops the walk. Letting go sends zeros, which the
+// server turns into one hold(): the controller's own "stand".
+const WALK_KEYS = { w: [0, 1], s: [0, -1], a: [1, 1], d: [1, -1], q: [2, 1], e: [2, -1] };
+const walkHeld = new Set(); let walkTimer = null;
+function walkVector() {
+  const s = S.session, f = +$("#walk-speed").value, v = [0, 0, 0];
+  for (const k of walkHeld) { const [axis, sign] = WALK_KEYS[k]; v[axis] += sign; }
+  // velocity_limits is per axis [min, max]: forward scales by max, backward by |min|.
+  return v.map((x, i) => { const c = Math.max(-1, Math.min(1, x)) * f, [lo, hi] = s.velocity_limits[i];
+    return c >= 0 ? c * hi : -c * lo; });
+}
+async function walkSend() {
+  try { await api("/api/velocity", { method: "POST", body: { velocity: walkVector() } }); }
+  catch (e) { walkHeld.clear(); walkStop(); toast(errText(e), true); }
+}
+function walkStart(k) {
+  const s = S.session, o = S.obs;
+  if (!s || !s.walking || !(o && o.control) || o.estopped || walkHeld.has(k)) return;
+  walkHeld.add(k); $$(`[data-walk="${k}"]`).forEach((b) => b.classList.add("on"));
+  walkSend();
+  if (!walkTimer) walkTimer = setInterval(walkSend, 100);
+}
+function walkEnd(k) {
+  if (!walkHeld.delete(k)) return;
+  $$(`[data-walk="${k}"]`).forEach((b) => b.classList.remove("on"));
+  if (walkHeld.size) walkSend(); else walkStop();
+}
+function walkStop() {
+  clearInterval(walkTimer); walkTimer = null;
+  $$("[data-walk]").forEach((b) => b.classList.remove("on"));
+  if (S.session && S.session.walking && S.obs && S.obs.control) {
+    api("/api/velocity", { method: "POST", body: { velocity: [0, 0, 0] } }).catch(() => {});
+  }
+}
+const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== "range";
+document.addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if (!(k in WALK_KEYS) || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!S.session || !S.session.walking) return;
+  e.preventDefault(); walkStart(k);
+});
+document.addEventListener("keyup", (e) => walkEnd(e.key.toLowerCase()));
+window.addEventListener("blur", () => { walkHeld.clear(); walkStop(); });
+$$("[data-walk]").forEach((b) => {
+  const k = b.dataset.walk;
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); walkStart(k); });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, () => walkEnd(k));
 });
 
 function selectJoint(i) {
@@ -1143,6 +1102,7 @@ async function makeViewer(info) {
     },
     theme,
     label,
+    reset: frame,
     dispose() {
       ro.disconnect(); controls.dispose(); wrap.remove();
       scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
@@ -1203,6 +1163,117 @@ function renderSkills() {
     $(".stop", card).addEventListener("click", () => api("/api/skills", { method: "DELETE" }).then(() => toast(t("toast.skill_stopped"))));
     box.append(card);
   }
+}
+
+// ------------------------------------------------------------------ motion control page
+
+// GET /api/motion for the current session (null: not fetched yet, or the server has no such
+// route). Each fetch bumps motionSeq, so an answer that arrives for an older session is dropped.
+let motionSeq = 0, motionP = null;
+S.motion = null;
+
+// Card title: a short name for the hiWBC profile.
+function motionName(o) {
+  if (o.id === "none") return t("motion.none_title");
+  const p = o.profile || o.id;
+  if (p.startsWith("sonic/")) return "SONIC";
+  if (p.startsWith("unitree_loco/")) return "Unitree LSTM";
+  return p;
+}
+// "-0.8…1.0", or "±0.5" for a symmetric range; U+2212 for minus.
+function motionRange(lo, hi) {
+  const f = (v) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(1);
+  return Math.abs(lo + hi) < 1e-9 ? "±" + f(hi) : f(lo) + "…" + f(hi);
+}
+function motionLimits(v) {
+  if (!Array.isArray(v) || v.length < 3) return t("common.unknown");
+  return ["vx", "vy", "wz"].map((k, i) => `${k} ${motionRange(+v[i][0], +v[i][1])}`).join(" · ");
+}
+// A joint count, worded "all N" when the list covers the whole robot.
+function motionCount(names, allKey, nKey) {
+  if (!Array.isArray(names)) return t("common.unknown");
+  if (!names.length) return t("common.none");
+  const dofs = S.session ? S.session.joints.length : 0;
+  return t(names.length === dofs ? allKey : nKey, { n: names.length });
+}
+function motionFiles(m) {
+  if (m == null) return `<span class="muted">${t("common.unknown")}</span>`;
+  if (!m.length) return `<span class="okc">${t("motion.files_ok")}</span>`;
+  const file = esc(String(m[0]).split(/[\\/]/).pop());
+  const text = m.length === 1 ? t("motion.files_missing", { file })
+    : t("motion.files_missing_n", { file, n: m.length - 1 });
+  return `<span class="warnc" title="${esc(m.join("\n"))}">${text}</span>`;
+}
+
+function motionCard(o, m) {
+  const cur = o.id === m.active, none = o.id === "none";
+  const rows = [
+    [t("motion.drives"), none ? "—" : esc(motionCount(o.joint_names, "motion.all_joints", "motion.n_joints"))],
+    [t("motion.free"), esc(motionCount(o.free_joints, "motion.all_joints", "motion.n_joints"))],
+  ];
+  if (!none) rows.push([t("motion.limits"), esc(motionLimits(o.velocity_limits))],
+    [t("motion.files"), motionFiles(o.missing_files)]);
+  rows.push([t("motion.config"), esc(none ? m.base || "—" : o.id)]);
+  const btn = cur ? `<button class="btn" disabled>${t("motion.in_use")}</button>`
+    : `<button class="btn primary" data-motion="${esc(o.id)}"${m.switchable ? "" : " disabled"}>${t("motion.switch")}</button>`;
+  return `<div class="panel motion-card${cur ? " cur" : ""}">
+    <h3>${esc(motionName(o))}${cur ? `<span class="tag">${t("motion.current")}</span>` : ""}</h3>
+    <p class="muted">${none ? t(S.session && !S.session.floating_base ? "motion.none_desc_fixed"
+      : "motion.none_desc") : esc(o.description || "")}</p>
+    <div class="kv">${rows.map(([k, v]) => `<span class="k">${k}</span><span>${v}</span>`).join("")}</div>
+    ${btn}</div>`;
+}
+
+// The nav item shows for a robot that has motion controls, or whose sibling config has them.
+function motionNav() {
+  const m = S.motion, s = S.session;
+  const on = !!s && !!m && ((s.motion != null && !!m.base) || !!m.sibling);
+  $$('.sidenav a[data-page="motion"]').forEach((a) => a.classList.toggle("motion-off", !on));
+}
+
+function loadMotion() {
+  const seq = ++motionSeq;
+  motionP = (async () => {
+    let m = null;
+    if (S.session) { try { m = await api("/api/motion"); } catch (e) { m = null; } }
+    if (seq !== motionSeq) return;
+    motionP = null; S.motion = m; motionNav();
+    if (S.page === "motion") renderMotion();
+  })();
+}
+
+function renderMotion() {
+  const m = S.motion, box = $("#motion-cards"), banners = $("#motion-banners");
+  $("#motion-sub").textContent = m && m.base ? t("motion.sub", { base: m.base }) : "";
+  banners.innerHTML = "";
+  box.innerHTML = m && m.options && m.options.length ? m.options.map((o) => motionCard(o, m)).join("")
+    : `<div class="empty">${t(m ? "motion.empty" : "motion.loading")}</div>`;
+  if (!m) return;
+  if (m.sibling) {
+    banners.insertAdjacentHTML("beforeend", `<div class="warn motion-banner"><span>${t("motion.hung")}</span>
+      <button class="btn primary small" id="btn-motion-sibling" title="${esc(m.sibling)}">${t("motion.to_sibling")}</button></div>`);
+    // A real robot needs its network interface: open the picker's dialog for the sibling.
+    $("#btn-motion-sibling").addEventListener("click", (e) => {
+      const c = S.configs.find((x) => x.name === m.sibling);
+      if (S.session.mode !== "sim" && c) { openConnect(c, "motion"); return; }
+      e.currentTarget.disabled = true; e.currentTarget.textContent = t("motion.switching");
+      connectConfig(m.sibling, S.session.mode, {}, "motion");
+    });
+  }
+  if (!m.switchable && m.reason === "real") {
+    banners.insertAdjacentHTML("beforeend", `<div class="warn motion-banner"><span>${t("motion.real")}</span></div>`);
+  }
+  $$("[data-motion]", box).forEach((b) => b.addEventListener("click", () => switchMotion(b)));
+}
+
+async function switchMotion(b) {
+  if (!confirm(t("motion.confirm"))) return;
+  $$("#motion-cards [data-motion]").forEach((x) => (x.disabled = true));
+  b.textContent = t("motion.switching");
+  try {
+    S.session = await api("/api/motion", { method: "POST", body: { id: b.dataset.motion } });
+    onSession(); go("motion");
+  } catch (e) { toast(errText(e), true); renderMotion(); }
 }
 
 // ------------------------------------------------------------------ audit log
@@ -1464,11 +1535,26 @@ function updateChrome() {
   $("#btn-claim").setAttribute("aria-checked", held ? "true" : "false");
   $("#btn-claim").title = held ? t("lease.click_release") : t("lease.click_claim");
   $$("[data-control]").forEach((el) => (el.disabled = !held || (o && o.estopped)));
+  const walking = !!(s && s.walking);
   $("#jt-hint").textContent = !s ? "" : s.mode === "view" ? t("jt.hint_view")
+    : walking ? (s.direct_joints.length ? t("jt.hint_wbc_free", { n: s.direct_joints.length, speed: s.max_speed })
+      : t("jt.hint_wbc"))
     : held ? t("jt.hint_held", { speed: s.max_speed }) : t("jt.hint_none");
+  $("#walk").hidden = !walking || s.mode === "view";
+  // Under whole-body control only the free joints (direct_joints) take slider targets.
+  if (walking) {
+    const free = new Set(s.direct_joints);
+    $$(".jrow").forEach((r) => {
+      const rng = $("input", r); const own = !free.has(r.dataset.name);
+      r.classList.toggle("wbc-owned", own);
+      if (own) rng.disabled = true;
+    });
+    $("#btn-zero").disabled = true;
+  }
+  $("#walk-v").textContent = o && o.velocity ? o.velocity.map((x) => signed(x, 2)).join(" ") : "—";
   document.body.classList.toggle("estopped", !!(o && o.estopped));
   $("#estop-veil").classList.toggle("show", !!(o && o.estopped));
-  $("#sb-conn").textContent = "● " + (s ? s.config : t("top.not_connected"));
+  $("#sb-conn").textContent = "● " + (s ? cfgName(s) : t("top.not_connected"));
   $("#sb-hz").textContent = o && o.loop_hz ? t("sb.loop", { hz: o.loop_hz }) : "";
   $("#sb-lat").textContent = o && isNum(o.obs_age) ? t("sb.obs_age", { ms: Math.round(o.obs_age * 1000) }) : "";
   $("#sb-error").textContent = o && o.error ? o.error : "";
@@ -1501,7 +1587,7 @@ function connectStream() {
     if (S.page === "overview") updateOverview();
     if (S.page === "info") { updateMonLink(); updateMonCtl(); }
     // Joints updates on its own page, or when its UI is shown on the home stage.
-    if (S.page === "joints" || (S.page === "overview" && S.ovActive === "joints")) updateJoints();
+    if (S.page === "joints" || S.page === "overview") updateJoints();
   };
   ws.onclose = (e) => {
     if (e.code === 4401) { S.lastMsg = null; showLogin(); return; }  // logged out: the login form starts it again
@@ -1717,6 +1803,7 @@ function onLang() {
     });
   }
   if (S.page === "log") updateLog();
+  if (S.page === "motion") renderMotion();
   if (S.page === "info") renderMonitor(); else renderAlerts();
   if (S.page === "users" && S.users) renderUsers();
   if (DATA.list || DATA.error) renderDatasets();
@@ -1728,7 +1815,7 @@ function onLang() {
 // The parts of onSession() that are text, without its side effects (rebuilding joints, history).
 function onSessionText() {
   const s = S.session;
-  $("#robot-name").textContent = s ? s.config : t("top.not_connected");
+  $("#robot-name").textContent = s ? cfgName(s) : t("top.not_connected");
   $("#mode-tag").textContent = s ? t("mode." + s.mode) : "";
   const d = $("#btn-disconnect2"); if (d) d.textContent = t("connect.disconnect_short");
   const m = $("#connect-current .mode-tag"); if (m && s) m.textContent = t("mode." + s.mode);
@@ -1736,7 +1823,7 @@ function onSessionText() {
 }
 window.addEventListener("hiapp:lang", onLang);
 window.addEventListener("hiapp:theme", () => {
-  renderToggles(); if (S.page === "joints") drawChart();
+  renderToggles(); if (S.page === "joints" || S.page === "overview") drawChart();
   themeDataFrame();
 });
 onLang();
@@ -1749,6 +1836,7 @@ async function enter() {
   const want = location.hash.slice(1);
   if (s.connected) { S.session = s; onSession(); go(want || "overview"); }
   else { onSession(); go(NO_ROBOT_PAGES.includes(want) ? want : "connect"); }
+  S.started = true;  // hashchange routes from here on (before, the login page is up)
   connectStream();
 }
 

@@ -5,6 +5,62 @@ User-facing changes in each hiApp release, newest first. The format follows
 release may change the interface incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.2] - 2026-11-28
+
+Walking robots that run a whole-body controller (hiWBC), a Motion page, a new home page
+layout and fixes to the 3D view. Needs hiRobot 0.0.9.
+
+### Added
+
+- **Whole-body-controlled robots** (a config with hiWBC's `wbc` layer): hiApp no longer sends
+  joint targets to them, which the controller refuses. Walk them with W/S (forward, back),
+  A/D (sideways), Q/E (turn) or the arrow pad on the home page, with a speed slider. Letting go
+  stands the robot (`hold()`, the controller's own stand). Only the joints the controller leaves
+  free get sliders. `POST /api/velocity`. Robot cards show a "Whole-body" tag. In simulation,
+  time keeps passing while the robot stands.
+- `wbc` extra: `pip install 'hiapp[wbc]'` (Python 3.10 or later) installs hiWBC 0.0.4, for walking
+  whole-body-controlled robots and the Motion page.
+- An assembly with the `wbc` layer on one part (`layers: [{type: wbc, part: g1}]`) walks too: that
+  part walks, the other parts' joints get sliders.
+- **Motion page**: a "Motion" nav item for robots with motion controls (with hiWBC installed: SONIC
+  and Unitree LSTM on the free-standing MuJoCo G1). One card per controller shows which joints it
+  drives, the speed limits and whether its model files are present; switching reconnects the
+  simulation with that controller. Switching is simulation-only for now. The hung G1 points to the
+  free-standing one. `GET` / `POST /api/motion`.
+- Editing the page name after `#` in the address bar opens that page.
+
+### Changed
+
+- The robot list no longer shows motion-control configs (`g1_sonic`, `g1_unitree_loco`) on their own:
+  their base robot's card shows "Motion ×2" and you pick one on the Motion page. `--config g1_sonic`
+  still works.
+- Home page layout: the side nav is a 64 px icon rail (Home, Info, Motion, Skills, Log); the 3D view
+  fills the page with a card on the left, cameras top right and the walk pad, speed and Hold at the
+  bottom right. The card holds the base attitude and the joint sliders, scrolling inside the card;
+  it replaces the joint history charts and the Parts chips. A camera on the big area sits at the
+  card's right edge. The 3D view's reset button is at the end of its caption, bottom left. On a
+  phone the controls sit above the tab bar. **Reset** moved from the home page into the robot menu
+  (click the robot name), which a phone now opens too.
+- Base attitude: the horizon and roll / pitch / yaw are centred in the box; a fixed-base robot shows
+  only "Fixed base".
+- Narrow windows: below 1100 px the top bar's health chips show their icon only (value on hover)
+  and the mode tag drops the simulator name; a phone shows the state chip only on a fault.
+- Robot search also matches the robot id and kind, with space, `_` and `-` treated alike.
+- Subtitle: "An App for hi-Series Agentic Robot Software Stacks" (README, `hiapp --help`).
+
+### Fixed
+
+- 3D view: Unitree H1 with Inspire hands moves its fingers and waist; URDF robots (Fourier
+  GR1T1 / GR1T2) are drawn with their visual meshes instead of collision cylinders; a robot that
+  fell is drawn where it lies.
+- The loop rate in the status bar is the real average (a 100 Hz GR2 showed 140–159 Hz).
+- The horizon resets when you switch robots, and the status bar clears after disconnecting.
+- Chinese joint names are fully translated (fingers, pan, lift, forearm and others); ALOHA's
+  grippers are named alike on both arms; English says "1 camera" and "1 end effector"; the
+  no-motion text for a fixed-base arm no longer says the robot falls.
+- CI: Python 3.9 runs on Ubuntu 24.04; the MuJoCo camera test is skipped when the G1 model is
+  not fetched.
+
 ## [0.0.1] - 2026-11-27
 
 First public release: a browser app that drives one [hiRobot](https://github.com/humanoidintelligence/hiRobot)
@@ -38,4 +94,5 @@ hiRobot's command lease and safety gate. Needs hiRobot 0.0.8 or later.
   proxy.
 - English and Chinese interface, light and dark theme; a phone layout.
 
+[0.0.2]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/humanoidintelligence/hiApp/releases/tag/v0.0.1

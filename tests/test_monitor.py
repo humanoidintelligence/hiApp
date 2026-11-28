@@ -1,6 +1,7 @@
 """Monitoring: the alert rules on plain dicts, and /api/status on the toy and MuJoCo bodies."""
 
 import json
+import os
 import threading
 import time
 
@@ -508,6 +509,11 @@ def test_refused_alert_goes_away_when_the_count_stops(fast_status):
 # ------------------------------------------------------------------ MuJoCo
 
 
+G1_MJCF = os.path.expanduser(
+    "~/.cache/hirobot/assets/unitree_ros/robots/g1_description/g1_29dof_rev_1_0.xml")
+
+
+@pytest.mark.skipif(not os.path.isfile(G1_MJCF), reason="G1 MJCF not downloaded")
 def test_mujoco_camera_source():
     pytest.importorskip("mujoco")
     with TestClient(create_app()) as client:

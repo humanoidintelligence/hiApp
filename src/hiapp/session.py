@@ -31,6 +31,14 @@ MAX_SPEED = 0.5
 #: Name the web lease shows in the robot's audit.
 LEASE_NAME = "hiapp"
 
+#: Walk limits ``[vx, vy, wz]`` (m/s, m/s, rad/s) for a robot that does not report its own
+#: (``robot.base_velocity_limits``). Conservative for the G1 under hiWBC's controllers.
+VELOCITY_LIMITS = (0.5, 0.3, 0.6)
+
+#: A walk command from the page older than this (s) is dropped: the page sends one about
+#: every 0.1 s while a key is held, so a closed tab or a lost network stops the walk.
+VELOCITY_TIMEOUT = 0.3
+
 #: How often the control thread reads ``get_status()`` and ``command_events()`` (s).
 STATUS_PERIOD = 1.0
 
@@ -40,6 +48,16 @@ EMPTY_STATUS: Dict[str, Any] = {
     "board_temperature": {}, "joint_faults": {}, "fault": None, "audit": None, "safety": {},
     "command": None, "extra": {}, "skill_running": False,
 }
+
+
+#: Weight of the newest loop period in the smoothed one (``loop_hz``).
+LOOP_EMA = 0.1
+
+
+def loop_period(ema: Optional[float], dt: float) -> float:
+    """The smoothed loop period after one of ``dt`` s (the first one starts it)."""
+    dt = max(float(dt), 1e-6)
+    return dt if ema is None else (1.0 - LOOP_EMA) * ema + LOOP_EMA * dt
 
 
 def _floats(a: Any) -> Optional[List[float]]:
@@ -72,6 +90,25 @@ def _jsonable(x: Any) -> Any:
     return str(x)
 
 
+def _velocity_limits(limits: Any) -> np.ndarray:
+    """``limits`` as a ``(3, 2)`` array of per-axis ``(min, max)``, min <= 0 <= max.
+
+    Accepts the robot's ``[(min, max)] * 3`` or three symmetric bounds; anything else
+    (``None``, wrong shape, NaN) gives ``VELOCITY_LIMITS`` as ``(-x, x)``.
+    """
+    try:
+        a = np.asarray(limits, dtype=float)
+        if a.shape == (3,):
+            a = np.stack([-np.abs(a), np.abs(a)], axis=1)
+        if a.shape == (3, 2) and np.all(np.isfinite(a)) and np.all(a[:, 0] <= 0) \
+                and np.all(a[:, 1] >= 0) and np.all(a[:, 1] > a[:, 0]):
+            return a
+    except (TypeError, ValueError):
+        pass
+    v = np.asarray(VELOCITY_LIMITS, dtype=float)
+    return np.stack([-v, v], axis=1)
+
+
 def _rpy(q: Any) -> Optional[List[float]]:
     """Roll, pitch, yaw (rad) of an ``[x, y, z, w]`` quaternion."""
     if q is None:
@@ -89,10 +126,15 @@ class Session:
     def __init__(self, config: str, mode: str = "sim",
                  overrides: Optional[Mapping[str, Any]] = None,
                  max_speed: float = MAX_SPEED,
-                 robot_factory: Optional[Callable[..., Any]] = None) -> None:
+                 robot_factory: Optional[Callable[..., Any]] = None,
+                 name: Optional[str] = None) -> None:
         if mode not in MODES:
             raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
         self.config = config
+        #: The picker's name of the config (``config`` may be the file a plugin name maps to).
+        self.name = name or config
+        #: The motion control this session runs (:func:`hiapp.motion.active`); the server sets it.
+        self.motion: Optional[str] = None
         self.mode = mode
         self.max_speed = float(max_speed)
         self.overrides = overrides
@@ -112,6 +154,7 @@ class Session:
         emb = self.robot.embodiment
         self.joint_names: List[str] = list(emb.joint_names)
         self.hz = float(emb.control_hz or 50)
+        self._walk_facts()
         self.lease: Any = None
         self.lease_note = ""  # why the lease went away (preempted by ...)
         self.estopped = False
@@ -127,6 +170,7 @@ class Session:
         self._started = threading.Event()
         self._start_error: Optional[BaseException] = None
         self.loop_hz = 0.0
+        self._dt_ema: Optional[float] = None  # smoothed loop period (s), see _run
         # Read on the control thread, served from here (each replaced whole, never mutated).
         self._sources: Dict[str, Dict[str, Any]] = {}   # name -> {age, seq}
         self._seq_changed: Dict[str, Any] = {}          # name -> (seq, monotonic when it changed)
@@ -142,6 +186,77 @@ class Session:
         self._limits = monitor.limits(
             self.hz, [e.name for e in emb.end_effectors],
             {c.name: getattr(c, "fps", None) for c in emb.cameras})
+
+    def _walk_facts(self) -> None:
+        """How this robot is commanded: joint targets, or walk commands (a whole-body
+        controller such as hiWBC's ``wbc`` layer, which owns the joints).
+
+        A robot that takes ``BASE_VELOCITY`` but not ``POSITION`` is a walking robot: the
+        page sends walk commands, and only its ``direct_joints`` (joints the controller
+        leaves free) get sliders, sent along with each command.
+        """
+        from hirobot import ControlMode
+
+        modes = tuple(getattr(self.robot, "action_modes", ()) or ())
+        self.joint_control = ControlMode.POSITION in modes
+        self.walking = ControlMode.BASE_VELOCITY in modes and not self.joint_control
+        direct = list(getattr(self.robot, "direct_joints", ()) or ()) if self.walking else []
+        limits = getattr(self.robot, "base_velocity_limits", None) if self.walking else None
+        #: An assembly with a ``wbc`` layer on one top-level part (hiRobot 0.0.9's
+        #: ``PartView.layer``): that part walks, the other parts take joint targets.
+        self.walk_part: Optional[str] = None
+        self._joint_parts: List[Tuple[str, List[int]]] = []   # (part, robot joint indices)
+        if not modes:
+            found = self._find_walk_part()
+            if found is not None:
+                self.walk_part, layer, self._joint_parts = found
+                self.walking = True
+                prefix = self.walk_part + "/"
+                direct = [prefix + n for n in layer.direct_joints]
+                direct += [self.joint_names[i] for _, idx in self._joint_parts for i in idx]
+                limits = layer.get("base_velocity_limits")
+        self.direct_joints: List[str] = [n for n in direct if n in self.joint_names]
+        self._direct_idx = [self.joint_names.index(n) for n in self.direct_joints]
+        # Per axis (min, max), in the unit the robot's base_velocity takes (hiWBC 0.0.4's
+        # WbcRobot.base_velocity_limits); a robot that reports none gets VELOCITY_LIMITS.
+        self.velocity_limits = _velocity_limits(limits)
+        self._velocity: Optional[np.ndarray] = None   # the page's walk command
+        self._velocity_at = 0.0                        # monotonic when it arrived
+        self._was_walking = False                      # the last tick sent a walk command
+
+    def _find_walk_part(self) -> Optional[Tuple[str, Any, List[Tuple[str, List[int]]]]]:
+        """``(part, layer view, joint parts)`` of an assembly hiApp can walk, else ``None``.
+
+        Walkable: exactly one top-level part carries a ``wbc`` layer that takes
+        ``BASE_VELOCITY``, and every other top-level part takes ``POSITION``. Anything
+        else (nested layers, a part hiApp cannot command) stays read-only.
+        """
+        from hirobot import ControlMode
+
+        parts = getattr(self.robot.embodiment, "parts", None) or {}
+        part = getattr(self.robot, "part", None)
+        if not getattr(self.robot, "accepts_parts", False) or not callable(part):
+            return None
+        top = [p for p in parts if p and "/" not in p]
+        walk: List[Tuple[str, Any]] = []
+        joint_parts: List[Tuple[str, List[int]]] = []
+        covered = 0
+        for path in top:
+            a, b = parts[path].joints
+            covered += b - a
+            view = part(path)
+            layer = getattr(view, "layer", None)
+            if layer is not None:
+                if layer.type != "wbc" or ControlMode.BASE_VELOCITY not in layer.action_modes:
+                    return None
+                walk.append((path, layer))
+            elif ControlMode.POSITION in tuple(view.action_modes or ()):
+                joint_parts.append((path, list(range(a, b))))
+            else:
+                return None
+        if len(walk) != 1 or covered != len(self.joint_names):
+            return None
+        return walk[0][0], walk[0][1], joint_parts
 
     def _build_sim(self, config: str, overrides: Optional[Mapping[str, Any]]) -> Any:
         """The robot of "sim" mode: MuJoCo when the config can have it, else hiRobot's toy."""
@@ -196,6 +311,7 @@ class Session:
             pass
         self.robot = _build(self.config, "sim", self.overrides)
         self.sim_backend, self.sim_error = "toy", why
+        self._walk_facts()
         self.robot.connect()
 
     def _connect(self) -> bool:
@@ -257,6 +373,7 @@ class Session:
         lease, self.lease = self.lease, None
         with self._lock:
             self._target = self._sent = None
+            self._velocity = None
         if lease is not None and lease.active:
             try:
                 lease.hold()
@@ -267,6 +384,7 @@ class Session:
         self.lease_note = f"preempted by {lease.preempted_by}"
         with self._lock:
             self._target = self._sent = None
+            self._velocity = None
 
     @property
     def has_control(self) -> bool:
@@ -285,6 +403,7 @@ class Session:
         with self._lock:
             self._target = q.copy()
             self._sent = q.copy()
+            self._velocity = None
 
     def align(self) -> None:
         self._need_control()
@@ -295,6 +414,12 @@ class Session:
         unknown = [n for n in targets if n not in self.joint_names]
         if unknown:
             raise KeyError(f"unknown joints: {', '.join(unknown)}")
+        if not self.joint_control:
+            owned = [n for n in targets if n not in self.direct_joints]
+            if owned:
+                raise PermissionError(
+                    f"the whole-body controller drives {', '.join(owned)}; walk it instead "
+                    f"(free joints: {', '.join(self.direct_joints) or 'none'})")
         with self._lock:
             for name, value in targets.items():
                 self._target[self.joint_names.index(name)] = float(value)
@@ -305,11 +430,29 @@ class Session:
         if not self.has_control:
             raise PermissionError("take control first")
 
+    def set_velocity(self, velocity: Any) -> None:
+        """The page's walk command ``[vx, vy, wz]`` (body frame), clipped to the limits.
+
+        Lasts ``VELOCITY_TIMEOUT``: the page repeats it while a key is held. All zeros
+        stops the walk at once (the robot stands).
+        """
+        self._need_control()
+        if not self.walking:
+            raise PermissionError("this robot takes joint targets, not walk commands")
+        v = np.asarray(velocity, dtype=float).reshape(-1)
+        if v.shape != (3,) or not np.all(np.isfinite(v)):
+            raise KeyError("velocity must be 3 finite numbers [vx, vy, wz]")
+        v = np.clip(v, self.velocity_limits[:, 0], self.velocity_limits[:, 1])
+        with self._lock:
+            self._velocity = None if not np.any(v) else v
+            self._velocity_at = time.monotonic()
+
     def estop(self) -> None:
         self.estopped = True
         self.robot.estop()
         with self._lock:
             self._target = self._sent = None
+            self._velocity = None
 
     def reset(self) -> None:
         """Clear an e-stop (``reset`` on the lease) and line the target up again."""
@@ -372,13 +515,20 @@ class Session:
             if time.monotonic() - self._status_at >= STATUS_PERIOD:
                 self._poll_status()  # also when the tick failed: a fault shows up here
             now = time.monotonic()
-            self.loop_hz = 0.9 * self.loop_hz + 0.1 / max(now - last, 1e-6)
+            # Smooth the period, not its inverse: on an uneven loop (a slow tick, then a
+            # short wait) the mean of 1/dt is above the real rate (Jensen), 1/mean(dt) is not.
+            self._dt_ema = loop_period(self._dt_ema, now - last)
+            self.loop_hz = 1.0 / self._dt_ema
             last = now
             self._stop.wait(max(0.0, period - (now - t0)))
 
     def _tick(self, period: float) -> None:
         while self._calls:
             self._calls.popleft()()
+        if self.walking:
+            self._walk_tick(period)
+            self._read_obs()
+            return
         action = None
         if self.has_control and not self.estopped:
             with self._lock:
@@ -391,6 +541,111 @@ class Session:
 
             self.lease.send_action(Action(mode=ControlMode.POSITION, joint_target=action))
         self._read_obs()
+
+    def _walk_tick(self, period: float) -> None:
+        """One tick of a walking robot (control thread).
+
+        With a fresh walk command from the page: send ``BASE_VELOCITY``, the free joints'
+        rate-limited targets riding along. When the command lapses or is zeroed: ``hold()``
+        once, which a whole-body controller takes as "stand" (hiWBC: its stand reference;
+        a zero velocity is not "stand" for every controller). Standing with free joints
+        still moving: ``BASE_VELOCITY`` with only their targets. Otherwise nothing is sent,
+        and a simulated robot gets ``idle_step()`` so its world, and a running layer skill,
+        keep going.
+        """
+        from hirobot import Action, ControlMode
+
+        sent = False
+        if self.has_control and not self.estopped:
+            now = time.monotonic()
+            with self._lock:
+                v = self._velocity
+                if v is not None and now - self._velocity_at > VELOCITY_TIMEOUT:
+                    v = self._velocity = None
+                direct = None
+                if self._target is not None and self._direct_idx:
+                    step = self.max_speed * period
+                    before = self._sent[self._direct_idx].copy()
+                    self._sent = self._sent + np.clip(self._target - self._sent, -step, step)
+                    direct = self._sent[self._direct_idx].copy()
+                    if v is None and np.array_equal(direct, before):
+                        direct = None   # standing and the free joints are where they go
+            if self.walk_part is not None:
+                sent = self._send_parts(v, direct)
+            else:
+                kw: Dict[str, Any] = {}
+                if direct is not None:
+                    kw = {"joint_names": list(self.direct_joints), "joint_target": direct}
+                if v is not None:
+                    self.lease.send_action(Action(mode=ControlMode.BASE_VELOCITY,
+                                                  base_velocity=v, **kw))
+                    self._was_walking = sent = True
+                elif self._was_walking:
+                    self._was_walking = False
+                    self.lease.hold()       # the walk ended: stand
+                    sent = True
+                elif kw:
+                    # Standing: free joints alone. hiWBC (d1609ec) takes BASE_VELOCITY
+                    # without base_velocity as "update the free joints, keep the reference".
+                    self.lease.send_action(Action(mode=ControlMode.BASE_VELOCITY, **kw))
+                    sent = True
+        if not sent and getattr(self.robot, "simulated", False):
+            self._idle()
+
+    def _send_parts(self, v: Optional[np.ndarray], direct: Optional[np.ndarray]) -> bool:
+        """One walking tick of an assembly (see ``_find_walk_part``); whether it sent.
+
+        One ``Action.parts`` from the root lease, so the gate and the arbiter see it:
+        ``BASE_VELOCITY`` for the walking part (its free joints in its own names), and
+        ``POSITION`` with all its joints for each other part. The walk ending is the
+        whole lease's ``hold()``: the controller stands, the other parts keep their pose
+        and the next tick sends their targets again.
+        """
+        from hirobot import Action, ControlMode
+
+        if v is None and self._was_walking:
+            self._was_walking = False
+            self.lease.hold()
+            return True
+        if v is None and direct is None:
+            return False
+        values = {} if direct is None else dict(zip(self.direct_joints, direct))
+        prefix = self.walk_part + "/"
+        free = [n for n in self.direct_joints if n.startswith(prefix)]
+        walk: Dict[str, Any] = {}
+        if v is not None:
+            walk["base_velocity"] = v
+        if free and values:
+            walk.update(joint_names=[n[len(prefix):] for n in free],
+                        joint_target=np.array([values[n] for n in free]))
+        actions: Dict[str, Any] = {}
+        if walk:
+            actions[self.walk_part] = Action(mode=ControlMode.BASE_VELOCITY, **walk)
+        if values:
+            for path, idx in self._joint_parts:
+                actions[path] = Action(mode=ControlMode.POSITION, joint_target=np.array(
+                    [values[self.joint_names[i]] for i in idx]))
+        if not actions:
+            return False
+        self.lease.send_action(Action(parts=actions))
+        self._was_walking = v is not None
+        return True
+
+    def _idle(self) -> None:
+        """Let a simulated robot's time pass one period under its last command.
+
+        ``robot.idle_step()`` (hiRobot 0.0.9): not a command, so it skips the arbiter and
+        works whoever holds the robot (hiApp, or a layer skill such as ``dance``); no safety
+        check, no audit entry. With an older hiRobot the simulated world waits until the
+        next walk command.
+        """
+        idle = getattr(self.robot, "idle_step", None)
+        if not callable(idle):
+            return
+        try:
+            idle()
+        except Exception as e:  # noqa: BLE001 - e.g. another holder steps it itself
+            logger.debug("idle_step: %s", e)
 
     def _read_obs(self) -> None:
         """Read an observation (control thread) and note each source's age and reading number."""
@@ -477,6 +732,7 @@ class Session:
             "control": self.has_control, "lease_note": self.lease_note,
             "estopped": self.estopped, "error": self.last_error,
             "target": target, "sent": sent,
+            "velocity": None if self._velocity is None else [float(x) for x in self._velocity],
         }
         if obs is None:
             return out
@@ -535,6 +791,9 @@ class Session:
         skills = list(self._skills)
         return {
             "config": self.config, "mode": self.mode, "name": emb.name,
+            # The picker's name, and the motion control it runs ("none": joint control).
+            "config_name": self.name,
+            "motion": self.motion,
             "kind": getattr(emb.kind, "value", str(emb.kind)),
             "floating_base": bool(emb.floating_base), "control_hz": self.hz,
             "joints": joints, "parts": parts,
@@ -547,6 +806,10 @@ class Session:
             "skills": skills, "simulated": bool(getattr(self.robot, "simulated", False)),
             "sim_backend": self.sim_backend, "sim_error": self.sim_error,
             "max_speed": self.max_speed,
+            # A walking robot (whole-body control): walk commands, sliders only for its free joints.
+            "joint_control": self.joint_control, "walking": self.walking,
+            "direct_joints": list(self.direct_joints),
+            "velocity_limits": [[float(lo), float(hi)] for lo, hi in self.velocity_limits],
         }
 
 

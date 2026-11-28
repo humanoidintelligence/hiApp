@@ -1,4 +1,4 @@
-# hiApp: For hi-Series Agentic Robot Software Stacks
+# hiApp: An App for hi-Series Agentic Robot Software Stacks
 
 <div align="center">
 
@@ -12,7 +12,7 @@
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/overview-en-dark.png"><img src="assets/overview-en-light.png" alt="hiApp Overview page on a simulated Unitree G1"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/overview-en-dark.png"><img src="assets/overview-en-light.png" alt="hiApp home page on a simulated Unitree G1: 3D model, base attitude and joint sliders, head camera"></picture>
 
 > [!WARNING]
 > **Status: early draft.** The interface below may change.
@@ -50,10 +50,10 @@ driver. hiApp adds no shortcut around them.
 
 ## Quick start
 
-hiApp needs hiRobot 0.0.8 or later; install it first:
+hiApp needs hiRobot 0.0.9 or later; install it first:
 
 ```bash
-pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.8"
+pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.9"
 git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
 pip install -e '.[camera]'
 hiapp                                  # opens the robot picker in a browser
@@ -63,6 +63,10 @@ hiapp --config unitree_g1_mujoco       # connects to a MuJoCo G1 at start
 In sim mode every config with a body model runs in MuJoCo (fetch the models once with
 `hirobot assets fetch --all`); a config without one runs on hiRobot's simple toy body, whose
 cameras show "no frames yet". On a machine without a display, set `MUJOCO_GL=egl`.
+
+Install `hiapp[wbc]` (`pip install -e '.[camera,wbc]'`, Python 3.10 or later) to walk
+whole-body-controlled robots and get the Motion page; it brings in
+[hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.4.
 
 ## Using the interface
 
@@ -76,17 +80,18 @@ cameras show "no frames yet". On a machine without a display, set `MUJOCO_GL=egl
    - The big area shows one source: the **3D model** (drag to orbit, scroll to zoom) or a
      camera. The **thumbnails at the top right are clickable**: a click puts that camera or
      the 3D model on the big area.
-   - Below them, the **joint panel** has a chart per limb of the last 10 s and, on a
-     floating-base robot, the base attitude. The **Parts** chips show one limb's chart,
-     larger; clicking a legend entry brings its line forward (hover it for the full joint
-     name). **A click anywhere else on the panel opens the joint sliders** on the big area;
-     click a thumbnail to go back.
-   - **Hold** keeps the current pose; **Reset** moves the robot back to its initial pose.
-4. **Joint sliders.** One card per limb, one row per joint: drag a slider to set a target
+   - The **card on the left** has the base attitude (a floating-base robot) and the joint
+     sliders, scrolling inside the card (step 4).
+   - On a robot with a whole-body controller, **W/S/A/D/Q/E** or the arrow pad at the bottom
+     right walk it, with a speed slider; letting go stands it.
+   - **Hold** keeps the current pose. **Reset**, in the robot menu, moves the robot back to its
+     initial pose.
+4. **Joint sliders.** One group per limb (click its name to open it), one row per joint: drag a slider to set a target
    (the robot follows at 0.5 rad/s at most), click a row to plot that joint in the chart
    above; the filter box finds a joint by name. **Align to current pose** sets every target to the measured pose; **Zero** sends
    every joint to 0 (within its limits).
 5. **Other pages** (left bar): **Info** has the robot's facts, health and link timing;
+   **Motion** (robots with motion controls) picks the whole-body controller, in simulation;
    **Skills** runs the robot's own actions (walking, gestures) with their parameters;
    **Log** lists every command the safety checks refused or that another program preempted.
 6. **E-stop**, at the top right, or the **Space** key: stops the robot at once. The page
