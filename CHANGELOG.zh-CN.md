@@ -4,6 +4,15 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.3] - 2026-11-29
+
+修了老版本 MuJoCo 上的 3D 视图。
+
+### 修复
+
+- MuJoCo 4.0 以前的版本（Python 3.9 装到的就是）上，3D 视图又能显示傅利叶 GR1T1 和 GR1T2 了：之前报
+  "Error opening file"，因为 MuJoCo 到 URDF 文件自己所在的文件夹里找所有网格。
+
 ## [0.0.2] - 2026-11-28
 
 能让跑全身控制器（hiWBC）的机器人走路，新增运控页，首页换了布局，修了 3D 视图。需要 hiRobot 0.0.9。
@@ -68,5 +77,6 @@
   之后的账号等管理员批准。可以放在隧道或反向代理后面用。
 - 中英文界面，浅色和深色主题，手机布局。
 
+[0.0.3]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/humanoidintelligence/hiApp/releases/tag/v0.0.1

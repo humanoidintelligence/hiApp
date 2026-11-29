@@ -49,7 +49,7 @@ hiApp 是给 hi 栈最终用户的网页应用。选一台机器人，看它的�
 hiApp 需要 hiRobot 0.0.9 或更新版本，先装它：
 
 ```bash
-pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.9"
+pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.10"
 git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
 pip install -e '.[camera]'
 hiapp                                  # 在浏览器里打开机器人选择页

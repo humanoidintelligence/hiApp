@@ -178,6 +178,9 @@ def _urdf_with_visuals(path: str) -> str:
     visuals back (the URDF reader already dropped them), so it goes in the text. Compiled
     from a string there is no file to resolve relative mesh paths against, so ``meshdir``
     is set to the URDF's directory, which is what MuJoCo uses when it reads the file.
+    ``strippath="false"`` keeps the directories in the mesh filenames
+    (``../meshes/gr1t2/base_link.STL``): MuJoCo before 4.0 strips them from a URDF by
+    default and then looks for every mesh in ``meshdir`` itself.
     A URDF that has its own ``<mujoco>`` element is read unchanged (no visuals).
     """
     with open(path, encoding="utf-8") as f:
@@ -185,7 +188,7 @@ def _urdf_with_visuals(path: str) -> str:
     if re.search(r"<mujoco\b", text):
         return text
     tag = (f"<mujoco><compiler meshdir={quoteattr(os.path.dirname(os.path.abspath(path)))} "
-           'discardvisual="false"/></mujoco>')
+           'strippath="false" discardvisual="false"/></mujoco>')
     out, n = re.subn(r"(<robot\b[^>]*>)", lambda m: m.group(1) + tag, text, count=1)
     return out if n else text
 

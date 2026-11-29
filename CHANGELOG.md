@@ -5,6 +5,16 @@ User-facing changes in each hiApp release, newest first. The format follows
 release may change the interface incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.3] - 2026-11-29
+
+A fix for the 3D view on older MuJoCo.
+
+### Fixed
+
+- The 3D view draws the Fourier GR1T1 and GR1T2 again with MuJoCo older than 4.0 (what
+  Python 3.9 gets): it failed with "Error opening file" because MuJoCo looked for every
+  URDF mesh in the URDF's own folder.
+
 ## [0.0.2] - 2026-11-28
 
 Walking robots that run a whole-body controller (hiWBC), a Motion page, a new home page
@@ -94,5 +104,6 @@ hiRobot's command lease and safety gate. Needs hiRobot 0.0.8 or later.
   proxy.
 - English and Chinese interface, light and dark theme; a phone layout.
 
+[0.0.3]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/humanoidintelligence/hiApp/releases/tag/v0.0.1

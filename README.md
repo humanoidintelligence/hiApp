@@ -53,7 +53,7 @@ driver. hiApp adds no shortcut around them.
 hiApp needs hiRobot 0.0.9 or later; install it first:
 
 ```bash
-pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.9"
+pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.10"
 git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
 pip install -e '.[camera]'
 hiapp                                  # opens the robot picker in a browser

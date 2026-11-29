@@ -16,6 +16,7 @@ permissions:
 env:
   # hiRobot is not on PyPI. This is the version pyproject.toml's lower bound was
   # tested with; raise them together.
+  # It tests the floor, not the README's tag: v0.0.10's sim driver needs mujoco>=3.16, none on Python 3.9.
   HIROBOT: "hirobot[sim,camera] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.9"
 
 jobs:
