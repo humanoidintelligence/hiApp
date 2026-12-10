@@ -1,12 +1,12 @@
-# hiApp: An App for hi-Series Agentic Robot Software Stacks
+# 👋 hiApp：面向 hi 系列智能体机器人软件栈的应用
 
 <div align="center">
 
 <img src="assets/hi_logo.jpg" width="100" alt="Hi logo">
 
-**Author:** [The Humanoid Intelligence Team](https://humanoidintelligence.github.io)
+**作者：**[人形智能小组](https://humanoidintelligence.github.io)
 
-[OpenMOSS Group](https://openmoss.ai) / [Shanghai Innovation Institute](https://www.sii.edu.cn/) / [Fudan University](https://www.fudan.edu.cn/en/)
+[OpenMOSS](https://openmoss.ai) / [上海创智学院](https://www.sii.edu.cn/) / [复旦大学](https://www.fudan.edu.cn/)
 
 [English](./README.md) | **简体中文** · **文档：** [更新日志](CHANGELOG.zh-CN.md) · [贡献指南](CONTRIBUTING.md)
 

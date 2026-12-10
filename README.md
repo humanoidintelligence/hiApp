@@ -1,4 +1,4 @@
-# hiApp: An App for hi-Series Agentic Robot Software Stacks
+# 👋 hiApp: An App for hi-Series Agentic Robot Software Stacks
 
 <div align="center">
 
