@@ -272,6 +272,19 @@ a.part:hover { border-color: var(--accent); }
 /* ---------------------------------------------------------------- cameras / skills / safety */
 .cams { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; max-width: 1400px; }
 .cam .cap { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); font-size: 12px; }
+/* An RGB-D camera: colour and depth side by side, a full row wide; the depth view has its
+   colour scale and the nearest / farthest reading under it. */
+.cam.rgbd { grid-column: 1 / -1; }
+.cam-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
+.cam-col { min-width: 0; }
+@media (max-width: 700px) { .cam-pair { grid-template-columns: 1fr; } }
+.depth-bar { margin-top: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.depth-scale { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+/* OpenCV's COLORMAP_TURBO at 0, 1/8, ... 1: the server's colours for near .. far. */
+.depth-scale i { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg,
+  #30123b 0%, #466be3 12.5%, #28bceb 25%, #32f298 37.5%, #a4fc3c 50%, #eecf3a 62.5%, #fb7e21 75%,
+  #d02f05 87.5%, #7a0403 100%); }
+.depth-read { margin-top: 2px; }
 /* 3D model view: a Cameras tile and an Overview figure; one canvas moves between them. */
 .m3d-host { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden;
   background: var(--media-bg); touch-action: none; }
@@ -310,6 +323,10 @@ a.part:hover { border-color: var(--accent); }
   background: color-mix(in srgb, var(--panel) 72%, transparent); backdrop-filter: blur(4px); }
 .ov-stage-cap:not(:has(.ov-cap-reset)) { padding-right: 10px; }
 .ov-stage-cap .muted { font-size: 12px; }
+/* A depth view on the stage: the colour scale and readout sit in the caption, after the name. */
+.ov-stage-cap:has(.depth-bar) { max-width: calc(100% - 24px); }
+.ov-stage-cap:has(.depth-bar) b { white-space: nowrap; }
+.ov-stage-cap .depth-bar { margin: 0; flex: 0 1 260px; min-width: 0; }
 /* The 3D view's reset-view button, at the end of the caption (the caption itself lets drags
    through to the scene; only the button takes clicks). The scene's own corner button is hidden
    on the home page. */

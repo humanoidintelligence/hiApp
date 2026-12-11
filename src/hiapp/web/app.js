@@ -344,8 +344,12 @@ function renderOverview(textOnly = false) {
 // renderStage lays the active tile on the stage and the rest in the rail.
 const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 const mk = (tag, text, cls) => { const e = el(tag, cls); e.textContent = text; return e; };
+// An RGB-D camera adds a second source, keyed "depth:<name>", next to its colour one.
 function tileKeys() {
-  return ["3d", ...(S.session ? S.session.cameras : []).map((c) => `cam:${c}`)];
+  const s = S.session;
+  S.ovDepth = s ? depthCams(s) : new Set();
+  return ["3d", ...(s ? s.cameras : []).flatMap((c) =>
+    S.ovDepth.has(c) ? [`cam:${c}`, `depth:${c}`] : [`cam:${c}`])];
 }
 function buildOvTiles() {
   const keys = tileKeys();
@@ -360,6 +364,11 @@ function buildOvTiles() {
     const tile = el("div", "ov-tile");
     tile.append(camView(c));
     tiles.set(`cam:${c}`, { key: `cam:${c}`, name: c, el: tile });
+    if (S.ovDepth.has(c)) {  // an RGB-D camera: its depth view right after the colour one
+      const dt = el("div", "ov-tile");
+      dt.append(camView(c, true));
+      tiles.set(`depth:${c}`, { key: `depth:${c}`, cam: c, name: t("ov.depth_of", { c }), el: dt });
+    }
   }
   S.ovTiles = tiles;
   if (!tiles.has(S.ovActive)) S.ovActive = "3d";
@@ -381,6 +390,8 @@ function renderStage() {
     rb.addEventListener("click", () => { if (M3.viewer) M3.viewer.reset(); });
     cap.append(mk("span", t("m3d.hint"), "muted"), rb);
   }
+  // A depth view on the stage: its colour scale and nearest / farthest reading in the caption.
+  if (active.cam) cap.insertAdjacentHTML("beforeend", depthBar(active.cam));
   // Mark a camera on the stage: a framed image, clear of the floating panels. The 3D scene is
   // the default full-bleed layer.
   stage.classList.toggle("cam", active.key !== "3d");
@@ -397,11 +408,13 @@ function renderStage() {
   rail.replaceChildren(...thumbs);
   rail.classList.toggle("empty", thumbs.length === 0);
   sync3d();
+  startDepthPoll();
 }
 // Language switch: refresh the captions without rebuilding tiles (keeps streams and the canvas).
 function relabelOvTiles() {
   if (!S.ovTiles) return;
   const d3 = S.ovTiles.get("3d"); if (d3) d3.name = t("m3d.title");
+  for (const tile of S.ovTiles.values()) if (tile.cam) tile.name = t("ov.depth_of", { c: tile.cam });
   renderStage();
 }
 
@@ -770,12 +783,14 @@ function chartColors() {
 // cameras; otherwise it waits for the first frame. The server answers 204 for a camera that has
 // never given an image (an <img> error), so the view asks again with a backoff while it is in
 // the page. session.cameras_with_frames picks the note when the server reports it.
-function camView(c) {
+// depth: the camera's depth image in false colour (/api/cameras/<c>/depth.mjpg) instead.
+function camView(c, depth = false) {
   const v = el("div", "camview nofeed");
-  const img = el("img"); img.alt = c;
+  const img = el("img"); img.alt = depth ? `${c} depth` : c;
   const note = el("div", "cam-wait");
   const s0 = S.session;
-  const seen = s0 && Array.isArray(s0.cameras_with_frames) ? s0.cameras_with_frames.includes(c) : null;
+  const list = s0 && (depth ? s0.cameras_with_depth : s0.cameras_with_frames);
+  const seen = Array.isArray(list) ? list.includes(c) : null;
   const why = !seen && s0 && s0.sim_backend === "toy" ? "ov.no_frames_toy" : "ov.no_frames_wait";
   note.append(mk("b", t("ov.no_frames")), mk("span", t(why)));
   note.children[0].dataset.i18n = "ov.no_frames"; note.children[1].dataset.i18n = why;
@@ -787,7 +802,8 @@ function camView(c) {
     return S.session !== s0 || (wasIn && !v.isConnected);
   };
   const ok = () => { v.classList.remove("nofeed"); clearTimeout(timer); };
-  const load = () => { img.src = `/api/cameras/${encodeURIComponent(c)}.mjpg?t=${Date.now()}`; };
+  const path = `/api/cameras/${encodeURIComponent(c)}${depth ? "/depth" : ""}.mjpg`;
+  const load = () => { img.src = `${path}?t=${Date.now()}`; };
   img.addEventListener("load", ok);
   img.addEventListener("error", () => {
     v.classList.add("nofeed");
@@ -803,19 +819,67 @@ function camView(c) {
   return v;
 }
 
+// Cameras with depth: declared RGB-D, or seen giving a depth image.
+function depthCams(s) {
+  return new Set([...(s.depth_cameras || []), ...(s.cameras_with_depth || [])]);
+}
+
+// Under a depth view: the colour scale (near..far, the server's turbo colours) and the
+// nearest / farthest reading in the latest image, from /api/cameras/<c>/depth once a second.
+function depthBar(c) {
+  return `<div class="depth-bar" data-depth="${esc(c)}">
+    <div class="depth-scale"><span class="depth-near">—</span><i></i><span class="depth-far">—</span></div>
+    <div class="depth-read muted"><span data-i18n="cam.depth_none">${t("cam.depth_none")}</span></div></div>`;
+}
+
+// Polls while a readout is on the visible page (the Cameras page, or a depth view on the home
+// stage); stops by itself once none is.
+let depthTimer = null;
+const shownDepthBars = () => S.session
+  ? $$(".depth-bar[data-depth]").filter((b) => b.isConnected && b.closest(".page.active")) : [];
+function startDepthPoll() {
+  if (depthTimer || !shownDepthBars().length) return;
+  depthTimer = setInterval(pollDepth, 1000); pollDepth();
+}
+async function pollDepth() {
+  const bars = shownDepthBars();
+  if (!bars.length) { clearInterval(depthTimer); depthTimer = null; return; }
+  for (const bar of bars) {
+    let r;
+    try { r = await api(`/api/cameras/${encodeURIComponent(bar.dataset.depth)}/depth`); }
+    catch { continue; }  // no depth image yet (404), or the server is away: keep the last
+    const m = (x) => `${x.toFixed(2)} m`;
+    $(".depth-near", bar).textContent = m(r.near);
+    $(".depth-far", bar).textContent = m(r.far);
+    $(".depth-read", bar).textContent = r.min == null ? t("cam.depth_none")
+      : t("cam.depth_range", { min: m(r.min), max: m(r.max), valid: Math.round(r.valid * 100) });
+  }
+}
+
 function renderCams() {
   const s = S.session; const box = $("#cams");
-  box.innerHTML = s.cameras.length ? s.cameras.map((c) => `
+  const rgbd = depthCams(s);
+  box.innerHTML = s.cameras.length ? s.cameras.map((c) => rgbd.has(c) ? `
+    <div class="cam panel rgbd" data-cam="${esc(c)}">
+    <div class="cam-pair"><div class="cam-col" data-view="color"></div>
+      <div class="cam-col" data-view="depth">${depthBar(c)}</div></div>
+    <div class="cap"><b>${esc(c)}</b><span class="muted" data-i18n="cam.rgbd">${t("cam.rgbd")}</span></div></div>` : `
     <div class="cam panel" data-cam="${esc(c)}">
     <div class="cap"><b>${esc(c)}</b><span class="muted">MJPEG</span></div></div>`).join("")
     : `<div class="empty" data-i18n="cam.none">${t("cam.none")}</div>`;
   $$(".cam[data-cam]", box).forEach((tile) => {
-    const v = camView(tile.dataset.cam);
-    tile.prepend(v);
-    v.addEventListener("click", () => tile.classList.toggle("big"));
+    const c = tile.dataset.cam;
+    const views = rgbd.has(c)
+      ? [[$("[data-view=color]", tile), camView(c)], [$("[data-view=depth]", tile), camView(c, true)]]
+      : [[tile, camView(c)]];
+    for (const [host, v] of views) {
+      host.prepend(v);
+      v.addEventListener("click", () => tile.classList.toggle("big"));
+    }
   });
   box.insertAdjacentHTML("beforeend", m3dTile());
   sync3d();
+  startDepthPoll();
 }
 
 // ------------------------------------------------------------------ 3D model view

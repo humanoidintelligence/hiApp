@@ -5,6 +5,30 @@ User-facing changes in each hiApp release, newest first. The format follows
 release may change the interface incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.4] - 2026-12-11
+
+Depth images from RGB-D cameras, and hiRobot's Pollen Robotics robots. Needs
+Python 3.10 and hiRobot 0.0.14.
+
+### Added
+
+- hiRobot's Pollen Robotics configs: Reachy Mini (`pollen_reachy_mini`,
+  `pollen_reachy_mini_mujoco`, with `pip install 'hirobot[reachy_mini]'`) and microduck
+  (`pollen_microduck`, `pollen_microduck_mujoco`), with their 3D models.
+- The Cameras page shows an RGB-D camera's depth image next to its colour image, in false
+  colour from 0.2 m (blue) to 5 m (red), with the nearest and farthest reading. Pixels with
+  no reading are black. Depth comes from hiRobot's `Observation.depth`, for cameras configured
+  with `depth: true`, such as the simulated Unitree G1's head camera.
+- The home page lists an RGB-D camera's depth view after its colour view among the camera
+  thumbnails. Click it to put it on the stage, where its caption shows the colour scale and
+  the nearest and farthest reading.
+
+### Changed
+
+- **breaking**: hiApp needs Python 3.10 or later (was 3.9). hiRobot's MuJoCo simulation
+  needs mujoco 3.16, which has no Python 3.9 build.
+- hiApp needs hiRobot 0.0.14 or later (was 0.0.9).
+
 ## [0.0.3] - 2026-11-29
 
 A fix for the 3D view on older MuJoCo.
@@ -104,6 +128,7 @@ hiRobot's command lease and safety gate. Needs hiRobot 0.0.8 or later.
   proxy.
 - English and Chinese interface, light and dark theme; a phone layout.
 
+[0.0.4]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/humanoidintelligence/hiApp/releases/tag/v0.0.1

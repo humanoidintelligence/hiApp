@@ -4,6 +4,26 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.4] - 2026-12-11
+
+RGB-D 相机的深度图，以及 hiRobot 新增的 Pollen Robotics 机器人。需要 Python 3.10 和 hiRobot 0.0.14。
+
+### 新增
+
+- 支持 hiRobot 的 Pollen Robotics 配置，3D 模型都能显示：Reachy Mini（`pollen_reachy_mini`、
+  `pollen_reachy_mini_mujoco`，要先 `pip install 'hirobot[reachy_mini]'`）和 microduck（`pollen_microduck`、
+  `pollen_microduck_mujoco`）。
+- 相机页在 RGB-D 相机的彩色图旁边显示深度图，用伪彩色从 0.2 m（蓝）到 5 m（红），并显示最近和最远的读数。
+  没有读数的像素画成黑色。深度来自 hiRobot 的 `Observation.depth`，只有配置了 `depth: true` 的相机才有，
+  比如仿真 Unitree G1 的头部相机。
+- 首页的相机缩略图里，RGB-D 相机的彩色图后面多一张深度图。点它放到主画面上，标题里有色标和最近、最远的读数。
+
+### 变更
+
+- **不兼容**：hiApp 需要 Python 3.10 或更新版本（原来是 3.9）。hiRobot 的 MuJoCo 仿真要 mujoco 3.16，
+  它没有 Python 3.9 的版本。
+- hiApp 需要 hiRobot 0.0.14 或更新版本（原来是 0.0.9）。
+
 ## [0.0.3] - 2026-11-29
 
 修了老版本 MuJoCo 上的 3D 视图。
@@ -77,6 +97,7 @@
   之后的账号等管理员批准。可以放在隧道或反向代理后面用。
 - 中英文界面，浅色和深色主题，手机布局。
 
+[0.0.4]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/humanoidintelligence/hiApp/releases/tag/v0.0.1

@@ -72,7 +72,7 @@ def test_suffix_range(client):
 def test_unsatisfiable_range(client):
     r = client.get(FILE, headers={"Range": "bytes=500-600"})
     assert r.status_code == 416
-    # RFC 9110 form; older Starlette (0.49.3, the last on Python 3.9) leaves out "bytes ".
+    # RFC 9110 form; Starlette before 1.0 leaves out "bytes ".
     assert r.headers["content-range"] in ("bytes */100", "*/100")
 
 

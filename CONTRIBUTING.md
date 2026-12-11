@@ -9,7 +9,7 @@ how to set up, what a change has to respect, and how to send it.
 ```bash
 git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
 # hiRobot is not on PyPI yet: install it from its repository first
-pip install "hirobot[sim,camera] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.10"
+pip install "hirobot[sim,camera] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.14"
 pip install -e '.[camera,dev]'
 python -m pytest                 # run from the repo root; uses hiRobot's toy and MuJoCo robots
 ruff check .                     # what CI enforces (rules in pyproject.toml)
@@ -17,8 +17,8 @@ hiapp --config unitree_g1_mujoco # try the app in a browser
 ```
 
 The tests need no real robot. CI (`.github/workflows/ci.yml`) runs ruff and the
-tests on Python 3.9 and 3.12, with the hiRobot version that `pyproject.toml`'s
-lower bound was tested with. Python 3.9 needs `"mujoco<3.4"` (no newer wheels).
+tests on Python 3.10 and 3.12, with the hiRobot version that `pyproject.toml`'s
+lower bound was tested with.
 
 ## Rules for a change
 

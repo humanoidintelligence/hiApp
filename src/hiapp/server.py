@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from hiapp import datasets, model3d, motion, viz
+from hiapp import depth as depth_mod
 from hiapp.auth import COOKIE, SESSION_TTL, AuthError, UserStore
 from hiapp.model3d import safe_detail
 from hiapp.session import MODES, Session, sim_plan
@@ -473,6 +474,52 @@ def create_app(users: Optional[UserStore] = None, session_factory=Session,
                                + jpg.tobytes() + b"\r\n")
                 time.sleep(1 / 15)
         return StreamingResponse(frames(), media_type="multipart/x-mixed-replace; boundary=frame")
+
+    def depth_range(near: float, far: float):
+        if not (0 <= near < far <= depth_mod.INVALID_AT):
+            raise HTTPException(400, f"depth range needs 0 <= near < far <= "
+                                     f"{depth_mod.INVALID_AT:g} m, got {near:g}..{far:g}")
+        return near, far
+
+    @app.get("/api/cameras/{name}/depth.mjpg")
+    def camera_depth(name: str, near: float = depth_mod.NEAR, far: float = depth_mod.FAR):
+        """The camera's depth in false colour as MJPEG: ``near`` m and nearer blue, ``far`` m
+        and farther red, no reading black. 204 when it has never given a depth image."""
+        near, far = depth_range(near, far)
+        s = session()
+        if not s.depth_seen(name):
+            return Response(status_code=204)
+        try:
+            import cv2
+        except ImportError:
+            raise HTTPException(501, "camera view needs opencv-python (pip install 'hiapp[camera]')")
+
+        def frames():
+            import time
+            while state["session"] is s:
+                d = s.latest_depth(name)
+                if d is not None:
+                    if d.shape[1] > CAMERA_WIDTH:
+                        # Nearest: an average would blend "no reading" (0) into its neighbours.
+                        h = round(d.shape[0] * CAMERA_WIDTH / d.shape[1])
+                        d = cv2.resize(d, (CAMERA_WIDTH, h), interpolation=cv2.INTER_NEAREST)
+                    ok, jpg = cv2.imencode(".jpg", depth_mod.colorize(d, near, far),
+                                           [cv2.IMWRITE_JPEG_QUALITY, 80])
+                    if ok:
+                        yield (b"--frame\r\nContent-Type: image/jpeg\r\n\r\n"
+                               + jpg.tobytes() + b"\r\n")
+                time.sleep(1 / 15)
+        return StreamingResponse(frames(), media_type="multipart/x-mixed-replace; boundary=frame")
+
+    @app.get("/api/cameras/{name}/depth")
+    def camera_depth_stats(name: str):
+        """The latest depth image's nearest and farthest reading (m), the share of pixels with
+        a reading, and the colour scale's default ends. 404 for a camera with no depth image."""
+        s = session()
+        if not s.depth_seen(name):
+            raise HTTPException(404, f"camera {name!r} has given no depth image")
+        return {**depth_mod.stats(s.latest_depth(name)),
+                "near": depth_mod.NEAR, "far": depth_mod.FAR}
 
     # ------------------------------------------------------------- 3D model (read-only)
     # hiApp's own MuJoCo model of the body, for drawing only: it never touches the robot.

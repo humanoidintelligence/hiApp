@@ -8,6 +8,8 @@
 
 [English](./README.md) | **简体中文** · **文档：** [更新日志](CHANGELOG.zh-CN.md) · [贡献指南](CONTRIBUTING.md)
 
+**配套项目：** [hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiAgent](https://github.com/humanoidintelligence/hiAgent)
+
 </div>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/overview-zh-dark.png"><img src="assets/overview-zh-light.png" alt="hiApp 首页，仿真 Unitree G1：3D 模型、基座姿态和关节滑条、头部相机"></picture>
@@ -44,10 +46,10 @@ hiApp 是给 hi 栈最终用户的网页应用。选一台机器人，看它的�
 
 ## 快速开始
 
-hiApp 需要 hiRobot 0.0.9 或更新版本，先装它：
+hiApp 需要 hiRobot 0.0.14 或更新版本，先装它：
 
 ```bash
-pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.10"
+pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.14"
 git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
 pip install -e '.[camera]'
 hiapp                                  # 在浏览器里打开机器人选择页
@@ -57,7 +59,7 @@ hiapp --config unitree_g1_mujoco       # 启动时就连上 MuJoCo 里的 G1
 仿真模式下，有本体模型的配置都在 MuJoCo 里跑（先用 `hirobot assets fetch --all` 下载一次模型）；
 没有模型的配置跑 hiRobot 的简易 toy 本体，它的相机显示"还没有画面"。没有显示器的机器上设 `MUJOCO_GL=egl`。
 
-装 `hiapp[wbc]`（`pip install -e '.[camera,wbc]'`，Python 3.10 或更新）就能让全身控制的机器人走路，并有运控页；它会装上
+装 `hiapp[wbc]`（`pip install -e '.[camera,wbc]'`）就能让全身控制的机器人走路，并有运控页；它会装上
 [hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.4。
 
 ## 界面操作
@@ -128,6 +130,7 @@ cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8600
 ## 联系方式
 
 - [Peng Li](https://artpli.github.io): pengli.ds [at] gmail.com
+- [Xipeng Qiu](https://xpqiu.github.io): xpqiu [at] fudan.edu.cn
 
 ## 许可证
 

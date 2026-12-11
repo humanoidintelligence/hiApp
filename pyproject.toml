@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hiapp"
-version = "0.0.3"
+version = "0.0.4"
 description = "An app for hi-Series agentic robot software stacks."
 readme = "README.md"
 license = {text = "Apache-2.0"}
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 authors = [
     { name = "Peng Li" },
     { name = "Yifei Zhang" },
@@ -23,14 +23,13 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 dependencies = [
-    "hirobot>=0.0.9",
+    "hirobot>=0.0.14",
     "fastapi>=0.110",
     "uvicorn>=0.29",
     "numpy",
@@ -44,9 +43,8 @@ Changelog = "https://github.com/humanoidintelligence/hiApp/blob/main/CHANGELOG.m
 [project.optional-dependencies]
 camera = ["opencv-python"]
 dev = ["pytest", "ruff", "httpx"]
-# Walking whole-body-controlled robots and the Motion page. hiWBC needs Python 3.10+;
-# on 3.9 the extra installs nothing.
-wbc = ["hiwbc @ git+https://github.com/humanoidintelligence/hiWBC.git@v0.0.4 ; python_version >= '3.10'"]
+# Walking whole-body-controlled robots and the Motion page.
+wbc = ["hiwbc @ git+https://github.com/humanoidintelligence/hiWBC.git@v0.0.4"]
 
 [project.scripts]
 hiapp = "hiapp.cli:main"
@@ -59,7 +57,7 @@ hiapp = ["web/*", "web/**/*"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py39"
+target-version = "py310"
 extend-exclude = ["scratch"]
 
 [tool.ruff.lint]

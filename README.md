@@ -8,6 +8,8 @@
 
 **English** | [简体中文](./README.zh-CN.md) · **Docs:** [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
+**Companions:** [hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiAgent](https://github.com/humanoidintelligence/hiAgent)
+
 </div>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/overview-en-dark.png"><img src="assets/overview-en-light.png" alt="hiApp home page on a simulated Unitree G1: 3D model, base attitude and joint sliders, head camera"></picture>
@@ -48,10 +50,10 @@ driver. hiApp adds no shortcut around them.
 
 ## Quick start
 
-hiApp needs hiRobot 0.0.9 or later; install it first:
+hiApp needs hiRobot 0.0.14 or later; install it first:
 
 ```bash
-pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.10"
+pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.14"
 git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
 pip install -e '.[camera]'
 hiapp                                  # opens the robot picker in a browser
@@ -62,7 +64,7 @@ In sim mode every config with a body model runs in MuJoCo (fetch the models once
 `hirobot assets fetch --all`); a config without one runs on hiRobot's simple toy body, whose
 cameras show "no frames yet". On a machine without a display, set `MUJOCO_GL=egl`.
 
-Install `hiapp[wbc]` (`pip install -e '.[camera,wbc]'`, Python 3.10 or later) to walk
+Install `hiapp[wbc]` (`pip install -e '.[camera,wbc]'`) to walk
 whole-body-controlled robots and get the Motion page; it brings in
 [hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.4.
 
@@ -156,6 +158,7 @@ cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8600
 ## Contact
 
 - [Peng Li](https://artpli.github.io): pengli.ds [at] gmail.com
+- [Xipeng Qiu](https://xpqiu.github.io): xpqiu [at] fudan.edu.cn
 
 ## License
 

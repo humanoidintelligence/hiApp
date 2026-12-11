@@ -183,6 +183,20 @@ def test_overview_stage_and_rail():
     assert "340px" in _rule(desk, ".ov-stagewrap")
 
 
+def test_overview_shows_an_rgbd_cameras_depth_after_its_colour():
+    # An RGB-D camera gives the home page a second source, "depth:<name>", right after its colour
+    # one, drawn by the depth stream; on the stage its caption carries the scale and readout.
+    js = _read("app.js")
+    keys = js[js.index("function tileKeys()"):js.index("function buildOvTiles()")]
+    assert "[`cam:${c}`, `depth:${c}`]" in keys
+    build = js[js.index("function buildOvTiles()"):js.index("function renderStage()")]
+    assert "camView(c, true)" in build and 'ov.depth_of' in build
+    stage = js[js.index("function renderStage()"):js.index("function relabelOvTiles()")]
+    assert "depthBar(active.cam)" in stage
+    css = _read("app.css")
+    assert "nowrap" in _rule(css, ".ov-stage-cap:has(.depth-bar) b")
+
+
 def test_cameras_and_joints_have_no_nav_item():
     # Cameras are shown by the overview rail, and the Joints UI is reached from the home page's
     # base-attitude + parts panel, so neither has its own nav item for now. Both pages and their

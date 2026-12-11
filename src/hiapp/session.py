@@ -176,6 +176,7 @@ class Session:
         self._seq_changed: Dict[str, Any] = {}          # name -> (seq, monotonic when it changed)
         self._source_hz: Dict[str, Optional[float]] = {}
         self._cameras_seen: Tuple[str, ...] = ()       # cameras that gave an image, sorted
+        self._depth_seen: Tuple[str, ...] = ()         # cameras that gave a depth image, sorted
         self._hz_window: Dict[str, Any] = {}            # name -> (monotonic, seq) at the last poll
         # (current, previous) get_status() reading, swapped as one so a reader never mixes them
         self._statuses: Tuple[Dict[str, Any], Dict[str, Any]] = (dict(EMPTY_STATUS), dict(EMPTY_STATUS))
@@ -660,6 +661,9 @@ class Session:
         images = getattr(obs, "images", None) or {}
         if not set(images) <= set(self._cameras_seen):
             self._cameras_seen = tuple(sorted(set(self._cameras_seen) | set(images)))
+        depth = getattr(obs, "depth", None) or {}
+        if not set(depth) <= set(self._depth_seen):
+            self._depth_seen = tuple(sorted(set(self._depth_seen) | set(depth)))
         self._obs = obs
         self._obs_t = time.time()
         self._sources = {name: {"age": float(now - st.t), "seq": int(st.seq)}
@@ -719,6 +723,15 @@ class Session:
         """Whether ``camera`` has given at least one image since the session connected."""
         return camera in self._cameras_seen
 
+    def latest_depth(self, camera: str) -> Optional[np.ndarray]:
+        """``camera``'s latest depth image (HxW metres, registered to its colour image)."""
+        obs = self._obs
+        return None if obs is None else (getattr(obs, "depth", None) or {}).get(camera)
+
+    def depth_seen(self, camera: str) -> bool:
+        """Whether ``camera`` has given at least one depth image since the session connected."""
+        return camera in self._depth_seen
+
     def snapshot(self) -> Dict[str, Any]:
         """The latest observation as JSON, joints by name."""
         obs = self._obs
@@ -744,6 +757,7 @@ class Session:
             gripper={k: float(v) for k, v in obs.gripper.items()},
             ee_poses={k: _floats(v) for k, v in obs.ee_poses.items()},
             cameras=sorted(obs.images),
+            depth=sorted(getattr(obs, "depth", None) or {}),
         )
         return out
 
@@ -800,6 +814,9 @@ class Session:
             "cameras": [c.name for c in emb.cameras],
             # The cameras that have given an image so far (a toy body's stand-ins never do).
             "cameras_with_frames": list(self._cameras_seen),
+            # Cameras declared RGB-D (``depth: true``), and those that have given a depth image.
+            "depth_cameras": [c.name for c in emb.cameras if getattr(c, "depth", False)],
+            "cameras_with_depth": list(self._depth_seen),
             "end_effectors": [e.name for e in emb.end_effectors],
             "action_modes": [getattr(m, "value", str(m))
                              for m in getattr(self.robot, "action_modes", ())],

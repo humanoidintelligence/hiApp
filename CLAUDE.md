@@ -14,7 +14,7 @@ routers; their packages are optional extras.
 ```bash
 pip install -e '.[camera,dev]'
 python -m pytest            # from the repo root; runs on hiRobot's toy body
-ruff check .                # line-length 100, target py39
+ruff check .                # line-length 100, target py310
 hiapp --config unitree_g1_mujoco --no-browser
 ```
 
