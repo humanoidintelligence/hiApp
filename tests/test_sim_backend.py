@@ -92,9 +92,11 @@ def test_mujoco_that_fails_to_start_falls_back_to_the_toy(monkeypatch):
         s.close()
 
 
-def _preset_without_model(tmp_path):
-    """A ``*_mujoco``-style preset (its own ``sim:``) whose MJCF is not on this machine."""
-    path = tmp_path / "so100_nomodel_mujoco.yaml"
+def _preset_without_model(tmp_path, mjcf=None):
+    """A ``*_mujoco``-style preset (its own ``sim:``) whose MJCF is ``mjcf``, by default a
+    file that is not on this machine."""
+    mjcf = mjcf or tmp_path / "missing" / "so100.xml"
+    path = tmp_path / f"so100_{mjcf.stem}_mujoco.yaml"
     path.write_text(f"""
 assembly:
   name: so100-nomodel
@@ -103,7 +105,7 @@ assembly:
       from: body/robotstudio/so100
       overrides:
         driver: {{type: toy}}
-        model: {{mjcf: {tmp_path / "missing" / "so100.xml"}}}
+        model: {{mjcf: {mjcf}}}
 sim:
   viewer: false
 """)
@@ -117,7 +119,9 @@ def test_a_preset_without_its_model_says_so_and_does_not_connect(tmp_path):
     why = missing_model(config)
     assert "not installed" in why and "so100.xml" in why
     assert str(tmp_path) not in why   # no local path for the browser
-    assert missing_model("robotstudio_so100") == ""   # no sim: section, a model is there
+    there = tmp_path / "there.xml"   # the file only needs to exist; CI has no models
+    there.write_text("<mujoco/>")
+    assert missing_model(_preset_without_model(tmp_path, there)) == ""
     client = TestClient(create_app())
     r = client.post("/api/session", json={"config": config, "mode": "sim"})
     assert r.status_code == 409 and r.json()["code"] == "model_missing", r.text
