@@ -14,7 +14,7 @@ CJK_ALLOWED_IN_EN = {"lang.toggle"}
 
 ERROR_CODES = ["bad_name", "short_password", "name_taken", "setup_code", "no_user",
                "delete_self", "rate_limited", "bad_login", "pending", "login_required",
-               "admin_only"]
+               "admin_only", "model_missing"]
 ALERT_KINDS = ["loop_error", "loop_hz", "obs_age", "stale", "stopped", "temp", "battery",
                "joint_fault", "fault", "estop", "preempted", "refused", "sim_check",
                "sim_check_row"]
@@ -23,7 +23,8 @@ DYNAMIC_KEYS = (["mode.sim", "mode.view", "mode.control", "kind.humanoid", "kind
                 + [f"ev.{k}" for k in ("claim", "release", "preempted", "refused", "busy")]
                 + [f"group.{g}" for g in ("leg", "arm", "hand", "waist", "head", "joints",
                                           "left_leg", "right_leg", "left_arm", "right_arm",
-                                          "left_hand", "right_hand")])
+                                          "left_hand", "right_hand", "wheel", "left_wheel",
+                                          "right_wheel")])
 
 
 def _read(name):

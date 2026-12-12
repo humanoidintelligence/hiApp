@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
+import os
 import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -46,6 +47,11 @@ class VelocityRequest(BaseModel):
     velocity: List[float]
 
 
+class JointVelocityRequest(BaseModel):
+    #: Velocity-driven joint (a wheel) -> rad/s; the page repeats it while a slider is held.
+    velocities: Dict[str, float]
+
+
 class MotionRequest(BaseModel):
     #: A motion control of the session's base config, or ``"none"`` (joint control).
     id: str
@@ -59,6 +65,50 @@ class Credentials(BaseModel):
 
 class SkillRequest(BaseModel):
     args: Dict[str, Any] = Field(default_factory=dict)
+
+
+class ModelMissing(Exception):
+    """A sim config's model file is not installed; ``str()`` is :func:`missing_model`'s text."""
+
+
+def model_hint(path: str) -> str:
+    """How to put the missing model file ``path`` in place, in one sentence.
+
+    hiRobot's ``hirobot.assets.fetch_hint`` (hand-placed models such as RoboParty RP1 get
+    their setup steps), else, if it fails, a generic hint.
+    """
+    from hirobot.assets import fetch_hint
+
+    try:
+        return str(fetch_hint(path))
+    except Exception:  # noqa: BLE001 - a hint must not break the picker
+        pass
+    return "Download it with `hirobot assets fetch`, or see `hirobot assets list`."
+
+
+def missing_model(config: str) -> str:
+    """Why ``config`` (a ``*_mujoco`` preset) cannot start: a body's model file is not
+    there, with :func:`model_hint`; ``""`` when every file is there. Reads the config
+    only, so it is as quick as listing it."""
+    from hirobot.loading.tree import DeviceSpec, load_robot
+
+    try:
+        spec = load_robot(config)
+    except Exception:  # noqa: BLE001 - the embodiment error is reported already
+        return ""
+    for path, dev in spec.root.walk():
+        if not (isinstance(dev, DeviceSpec) and dev.kind == "body"):
+            continue
+        model = dev.fields.get("model") or {}
+        f = model.get("mjcf") or model.get("urdf")
+        if not f or str(f).startswith("pkg://"):
+            continue   # a package's model: hiRobot says which package when it starts
+        f = os.path.expanduser(str(f))
+        if not os.path.isfile(f):
+            # The file by its base name (no local path for the browser); the hint whole,
+            # since its clone command and URL are what to copy.
+            return f"model of {path} not installed: {os.path.basename(f)}. {model_hint(f)}"
+    return ""
 
 
 @functools.lru_cache(maxsize=None)
@@ -80,6 +130,14 @@ def _sim_facts(config: str) -> Dict[str, Any]:
             backend, why = "toy", f"{type(e).__name__}: {e}"
     return {"sim": backend != "toy", "sim_only": backend == "preset",
             "sim_why": safe_detail(why) if why else ""}
+
+
+def _model_missing(config: str) -> str:
+    """:func:`missing_model` for a ``*_mujoco`` preset (other configs fall back to the toy
+    body), checked each time: a model installed while hiApp runs is seen at once."""
+    if not _sim_facts(config)["sim_only"]:
+        return ""
+    return missing_model(config)
 
 
 def _layer_types(config: str) -> list:
@@ -153,7 +211,7 @@ def _robot_configs() -> list:
             "dofs": emb.num_dofs, "floating_base": bool(emb.floating_base),
             "cameras": [c.name for c in emb.cameras],
             "end_effectors": [e.name for e in emb.end_effectors],
-            **_sim_facts(ref),
+            **_sim_facts(ref), "missing": _model_missing(ref),
             "motion": [o["id"] for o in index[short]],
         })
     return out
@@ -169,6 +227,9 @@ def _motion_facts(s: Session) -> Dict[str, Any]:
     if base is not None:
         refs = _picker_refs()
         options = [motion.joint_option(motion.joint_names(dict(refs)[base])), *index[base]]
+        # A body model that is not installed (RP1's): no option of it can connect.
+        missing = _model_missing(dict(refs)[base])
+        options = [{**o, "model_missing": missing} for o in options]
         sibling = motion.sibling(base, index, motion.robot_names(refs))
     real = s.mode != "sim"
     return {"base": base, "active": motion.active(name, index), "options": options,
@@ -240,6 +301,12 @@ def create_app(users: Optional[UserStore] = None, session_factory=Session,
         return JSONResponse({"detail": str(exc), "code": exc.code, "args": exc.params},
                             status_code=exc.status)
 
+    @app.exception_handler(ModelMissing)
+    async def model_missing(request: Request, exc: ModelMissing):
+        why = str(exc)
+        return JSONResponse({"detail": why, "code": "model_missing", "args": {"why": why}},
+                            status_code=409)
+
     @app.exception_handler(Exception)
     async def robot_errors(request: Request, exc: Exception):
         # SafetyError, RobotBusyError, RobotFaultError: say what the robot said.
@@ -304,7 +371,15 @@ def create_app(users: Optional[UserStore] = None, session_factory=Session,
         return {"connected": False} if s is None else {"connected": True, **s.describe()}
 
     def reconnect(name: str, mode: str, overrides: Optional[Dict[str, Any]]) -> Session:
-        """Close the session there is and connect to the picker config ``name``."""
+        """Close the session there is and connect to the picker config ``name``.
+
+        A sim config whose model file is not installed is refused first (409
+        ``model_missing``, the text the picker shows), not a 500 from deep in MuJoCo,
+        and the session there is stays.
+        """
+        missing = _model_missing(_config_ref(name)) if mode == "sim" else ""
+        if missing:
+            raise ModelMissing(missing)
         with lock:
             if state["session"] is not None:
                 state["session"].close()
@@ -371,6 +446,12 @@ def create_app(users: Optional[UserStore] = None, session_factory=Session,
     def velocity(req: VelocityRequest):
         """Walk a whole-body-controlled robot; the page repeats it while a key is held."""
         checked(lambda: session().set_velocity(req.velocity))
+        return {"ok": True}
+
+    @app.post("/api/joint_velocity")
+    def joint_velocity(req: JointVelocityRequest):
+        """Spin a velocity-driven joint (a wheel) in joint control; 0 or silence stops it."""
+        checked(lambda: session().set_joint_velocity(req.velocities))
         return {"ok": True}
 
     @app.post("/api/align")

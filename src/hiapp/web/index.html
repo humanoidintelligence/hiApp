@@ -174,6 +174,8 @@
           <div class="panel" id="mon-link"><h3 data-i18n="mon.link">Link</h3><div id="mon-link-body"></div></div>
           <div class="panel" id="mon-health"><h3 data-i18n="ov.health">Health</h3><div id="mon-health-body"></div></div>
           <div class="panel span2" id="mon-safety"><h3 data-i18n="mon.safety">Safety and control</h3><div id="mon-safety-body"></div></div>
+          <div class="panel span2" id="mon-obs-extra" hidden><h3 data-i18n="mon.obs_extra">Robot readings</h3>
+            <div id="mon-obs-extra-body"></div></div>
           <details class="panel span2 mon-raw" id="mon-raw"><summary data-i18n="mon.raw">Vendor raw data</summary>
             <pre id="mon-extra"></pre></details>
         </div>
@@ -295,6 +297,7 @@
           <b data-i18n="mode.control"></b><span data-i18n="dc.control_desc"></span></label>
       </div>
       <p class="muted dc-note" id="dc-note"></p>
+      <p class="dc-missing" id="dc-missing" hidden></p>
       <div class="real-only" id="dc-real">
         <label><span data-i18n="dc.nic">Network interface</span><input name="nic" data-i18n-placeholder="dc.nic_ph"></label>
         <p class="warn" data-i18n="dc.warn"></p>

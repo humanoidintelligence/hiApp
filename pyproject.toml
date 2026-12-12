@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hiapp"
-version = "0.0.4"
+version = "0.0.5"
 description = "An app for hi-Series agentic robot software stacks."
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -29,7 +29,7 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 dependencies = [
-    "hirobot>=0.0.14",
+    "hirobot>=0.0.15",
     "fastapi>=0.110",
     "uvicorn>=0.29",
     "numpy",
@@ -44,7 +44,7 @@ Changelog = "https://github.com/humanoidintelligence/hiApp/blob/main/CHANGELOG.m
 camera = ["opencv-python"]
 dev = ["pytest", "ruff", "httpx"]
 # Walking whole-body-controlled robots and the Motion page.
-wbc = ["hiwbc @ git+https://github.com/humanoidintelligence/hiWBC.git@v0.0.4"]
+wbc = ["hiwbc @ git+https://github.com/humanoidintelligence/hiWBC.git@v0.0.7"]
 
 [project.scripts]
 hiapp = "hiapp.cli:main"

@@ -4,6 +4,30 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.5] - 2026-12-12
+
+支持 hiRobot 新增的仿真机器人，它们都能走路；Mondo Beni 的轮子可以按速度控制。需要 hiRobot 0.0.15。
+
+### 新增
+
+- 支持 hiRobot 新增的 MuJoCo 机器人：Mondo Beni（`mondo_beni_mujoco`）、EngineAI PM01 和 T800
+  （`engineai_pm01_mujoco`、`engineai_t800_mujoco`）、RoboParty RPO 和 RP1（`roboparty_rpo_mujoco`、
+  `roboparty_rp1_mujoco`）。关节按肢体分组（左 / 右腿、手臂、轮子、头），显示短名。
+- 装了 `hiapp[wbc]` 时，它们在运控页都有走路控制器（Beni Loco、EngineAI Loco、RoboParty Loco），
+  和 G1 一样用键盘或方向键走。
+- 关节控制下，Mondo Beni 的轮子是 rad/s 的速度滑条（±10）：按住滑条时转，松手或关掉页面就停。
+  走路控制器在管轮子时不提供这个滑条。没有平衡控制时 Beni 的轮子一转很快就会倒，所以放在地上只能看轮子有没有反应。
+- 信息页新增**机器人附加读数**：机器人随每次观测报告的数值，比如 Beni 的头部陀螺仪（`head_angular_velocity`）。
+  不报告的机器人不显示这一区。
+- 本机没有模型文件的仿真机器人，在选择页和运控页标**模型未安装**，不能连接；卡片上写了怎么把模型放好
+  （hiRobot 的 `fetch_hint`）。hiApp 运行时装上的模型马上就能用。
+
+### 变更
+
+- 走路速度按每个控制器测过的范围，每个轴可以只有一个方向，也可以是 0。机器人不能走的方向，方向键是灰的。
+  要有最低速度才迈得开步的机器人（EngineAI PM01 前进，0.4 m/s），按住键时速度不会低于它，速度滑条也从这个最低速度起算。
+- hiApp 需要 hiRobot 0.0.15 或更新版本（原来是 0.0.14）；`hiapp[wbc]` 装 hiWBC 0.0.7（原来是 0.0.4）。
+
 ## [0.0.4] - 2026-12-11
 
 RGB-D 相机的深度图，以及 hiRobot 新增的 Pollen Robotics 机器人。需要 Python 3.10 和 hiRobot 0.0.14。
@@ -97,6 +121,7 @@ RGB-D 相机的深度图，以及 hiRobot 新增的 Pollen Robotics 机器人。
   之后的账号等管理员批准。可以放在隧道或反向代理后面用。
 - 中英文界面，浅色和深色主题，手机布局。
 
+[0.0.5]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.1...v0.0.2

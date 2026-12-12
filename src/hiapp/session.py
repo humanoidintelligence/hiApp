@@ -42,6 +42,22 @@ VELOCITY_TIMEOUT = 0.3
 #: How often the control thread reads ``get_status()`` and ``command_events()`` (s).
 STATUS_PERIOD = 1.0
 
+#: Slider range (rad/s) of a velocity-driven joint (a wheel); hiRobot gives none (its
+#: ``Joint`` has no velocity limit, Open-Beni only an effort limit of 0.6 N·m). Beni's
+#: wheel radius is 0.038 m (``LW_collision`` in beni_hirobot.xml), so 10 rad/s is
+#: 0.38 m/s on the ground, a quarter of the 1.5 m/s hiWBC's Beni walking was tested at
+#: (hiWBC 45ee599). Measured in hiRobot's MuJoCo with the body hung (2026-12-12):
+#: commands of 5 and 10 rad/s settle at 3.75 and 8.75 rad/s (kd 0.004 against
+#: frictionloss 0.005 costs 1.25 rad/s), so the steady torque is about
+#: 0.004 x 1.25 = 0.005 N·m, far from the 0.6 limit. Chosen low: in joint control Beni
+#: has no balance controller and tips over on the ground, so the wheels are for checking
+#: that they turn.
+JOINT_VELOCITY_LIMIT = 10.0
+
+#: ``Observation.extra`` entries the snapshot carries: numbers, or arrays of at most this
+#: many numbers (a head gyro, a contact flag), not images or other large arrays.
+EXTRA_MAX_VALUES = 16
+
 #: ``status()`` before the first ``get_status()`` has been read: every field, nothing reported.
 EMPTY_STATUS: Dict[str, Any] = {
     "t": None, "battery": None, "max_joint_temperature": None, "joint_temperature": None,
@@ -90,23 +106,65 @@ def _jsonable(x: Any) -> Any:
     return str(x)
 
 
-def _velocity_limits(limits: Any) -> np.ndarray:
-    """``limits`` as a ``(3, 2)`` array of per-axis ``(min, max)``, min <= 0 <= max.
+def velocity_driven(joint: Any) -> bool:
+    """Whether ``joint`` takes a velocity target (a wheel) rather than a position.
 
-    Accepts the robot's ``[(min, max)] * 3`` or three symmetric bounds; anything else
-    (``None``, wrong shape, NaN) gives ``VELOCITY_LIMITS`` as ``(-x, x)``.
+    hiRobot's ``Joint.drive == "velocity"`` (0.0.15; Beni's LW/RW, which hiRobot checks
+    have kp 0).
+    """
+    return joint.drive == "velocity"
+
+
+def _extra(extra: Any) -> Dict[str, Any]:
+    """The numeric entries of ``Observation.extra`` as JSON: numbers and arrays of at most
+    ``EXTRA_MAX_VALUES`` numbers; images, strings and the like are left out."""
+    out: Dict[str, Any] = {}
+    for k, v in (extra or {}).items():
+        if isinstance(v, (bool, np.bool_)):
+            out[str(k)] = bool(v)
+        elif isinstance(v, (int, float, np.integer, np.floating)):
+            out[str(k)] = _jsonable(v)
+        elif isinstance(v, (np.ndarray, list, tuple)) and 0 < np.size(v) <= EXTRA_MAX_VALUES:
+            a = np.asarray(v)
+            if a.dtype.kind in "biuf":
+                out[str(k)] = _floats(a)
+    return out
+
+
+def _velocity_limits(limits: Any) -> np.ndarray:
+    """``limits`` as a ``(3, 2)`` array of per-axis ``(min, max)``, min <= max.
+
+    Accepts the robot's ``[(min, max)] * 3`` or three symmetric bounds. An axis may be
+    one-sided (``(0, 0.8)``: forward only), ``(0, 0)`` (the robot does not move that way),
+    or exclude 0 (hiWBC bde4df7: PM01's ``(0.4, 0.8)``, it does not walk below 0.4; 0 still
+    means stand), but some axis must allow motion. Anything else (``None``, wrong shape,
+    NaN, min > max) gives ``VELOCITY_LIMITS`` as ``(-x, x)``.
     """
     try:
         a = np.asarray(limits, dtype=float)
         if a.shape == (3,):
             a = np.stack([-np.abs(a), np.abs(a)], axis=1)
-        if a.shape == (3, 2) and np.all(np.isfinite(a)) and np.all(a[:, 0] <= 0) \
-                and np.all(a[:, 1] >= 0) and np.all(a[:, 1] > a[:, 0]):
+        if a.shape == (3, 2) and np.all(np.isfinite(a)) and np.all(a[:, 0] <= a[:, 1]) \
+                and np.any((a[:, 1] > 0) | (a[:, 0] < 0)):
             return a
     except (TypeError, ValueError):
         pass
     v = np.asarray(VELOCITY_LIMITS, dtype=float)
     return np.stack([-v, v], axis=1)
+
+
+def _clip_velocity(v: np.ndarray, limits: np.ndarray) -> np.ndarray:
+    """Walk command ``v`` inside ``limits`` (see :func:`_velocity_limits`), axis by axis.
+
+    0 stays 0 (stand). A range without 0, such as ``(0.4, 0.8)``, takes commands of its
+    sign into the range (0.2 becomes 0.4, which the robot walks at) and the other sign to 0.
+    """
+    lo, hi = limits[:, 0], limits[:, 1]
+    out = np.clip(v, lo, hi)
+    pos, neg = lo > 0, hi < 0      # the axis only moves forward / only backward
+    out = np.where(pos & (v <= 0), 0.0, out)
+    out = np.where(neg & (v >= 0), 0.0, out)
+    return np.where(v == 0, 0.0, out)
 
 
 def _rpy(q: Any) -> Optional[List[float]]:
@@ -155,6 +213,7 @@ class Session:
         self.joint_names: List[str] = list(emb.joint_names)
         self.hz = float(emb.control_hz or 50)
         self._walk_facts()
+        self._velocity_joint_facts(emb)
         self.lease: Any = None
         self.lease_note = ""  # why the lease went away (preempted by ...)
         self.estopped = False
@@ -224,6 +283,22 @@ class Session:
         self._velocity: Optional[np.ndarray] = None   # the page's walk command
         self._velocity_at = 0.0                        # monotonic when it arrived
         self._was_walking = False                      # the last tick sent a walk command
+
+    def _velocity_joint_facts(self, emb: Any) -> None:
+        """The joints the page drives by velocity (:func:`velocity_driven`), with their
+        slider limit: joint control only (a walking controller owns the wheels), and only
+        on a robot that takes ``Action.joint_velocity``."""
+        #: name -> limit (rad/s), in joint order
+        self.velocity_joints: Dict[str, float] = {}
+        if self.joint_control and not self.walking and bool(
+                getattr(self.robot, "accepts_joint_velocity", False)):
+            for j in emb.joints:
+                if velocity_driven(j):
+                    lim = getattr(j, "velocity_limit", None)
+                    self.velocity_joints[j.name] = float(lim) if lim else JOINT_VELOCITY_LIMIT
+        self._vel_idx = [self.joint_names.index(n) for n in self.velocity_joints]
+        self._joint_vel: Optional[np.ndarray] = None   # the page's wheel command, per _vel_idx
+        self._joint_vel_at = 0.0                        # monotonic when it arrived
 
     def _find_walk_part(self) -> Optional[Tuple[str, Any, List[Tuple[str, List[int]]]]]:
         """``(part, layer view, joint parts)`` of an assembly hiApp can walk, else ``None``.
@@ -374,7 +449,7 @@ class Session:
         lease, self.lease = self.lease, None
         with self._lock:
             self._target = self._sent = None
-            self._velocity = None
+            self._velocity = self._joint_vel = None
         if lease is not None and lease.active:
             try:
                 lease.hold()
@@ -385,7 +460,7 @@ class Session:
         self.lease_note = f"preempted by {lease.preempted_by}"
         with self._lock:
             self._target = self._sent = None
-            self._velocity = None
+            self._velocity = self._joint_vel = None
 
     @property
     def has_control(self) -> bool:
@@ -404,7 +479,7 @@ class Session:
         with self._lock:
             self._target = q.copy()
             self._sent = q.copy()
-            self._velocity = None
+            self._velocity = self._joint_vel = None
 
     def align(self) -> None:
         self._need_control()
@@ -443,17 +518,46 @@ class Session:
         v = np.asarray(velocity, dtype=float).reshape(-1)
         if v.shape != (3,) or not np.all(np.isfinite(v)):
             raise KeyError("velocity must be 3 finite numbers [vx, vy, wz]")
-        v = np.clip(v, self.velocity_limits[:, 0], self.velocity_limits[:, 1])
+        v = _clip_velocity(v, self.velocity_limits)
         with self._lock:
             self._velocity = None if not np.any(v) else v
             self._velocity_at = time.monotonic()
+
+    def set_joint_velocity(self, velocities: Mapping[str, float]) -> None:
+        """The page's velocity targets (rad/s) for velocity-driven joints (``velocity_joints``),
+        clipped to their limits; the others keep theirs.
+
+        Lasts ``VELOCITY_TIMEOUT`` like a walk command: the page repeats it while a slider
+        is held, and a joint goes back to 0 when it stops.
+        """
+        self._need_control()
+        if self.walking:
+            raise PermissionError("the whole-body controller drives the wheels; walk it instead")
+        if not self.velocity_joints:
+            raise PermissionError("this robot has no velocity-driven joints")
+        bad = [n for n in velocities if n not in self.velocity_joints]
+        if bad:
+            raise KeyError(f"not velocity-driven joints: {', '.join(bad)}")
+        vals = {n: float(v) for n, v in velocities.items()}
+        if not all(np.isfinite(v) for v in vals.values()):
+            raise KeyError("velocities must be finite numbers")
+        names = list(self.velocity_joints)
+        with self._lock:
+            fresh = (self._joint_vel is not None
+                     and time.monotonic() - self._joint_vel_at <= VELOCITY_TIMEOUT)
+            cur = self._joint_vel.copy() if fresh else np.zeros(len(names))
+            for n, v in vals.items():
+                lim = self.velocity_joints[n]
+                cur[names.index(n)] = min(max(v, -lim), lim)
+            self._joint_vel = cur if np.any(cur) else None
+            self._joint_vel_at = time.monotonic()
 
     def estop(self) -> None:
         self.estopped = True
         self.robot.estop()
         with self._lock:
             self._target = self._sent = None
-            self._velocity = None
+            self._velocity = self._joint_vel = None
 
     def reset(self) -> None:
         """Clear an e-stop (``reset`` on the lease) and line the target up again."""
@@ -530,17 +634,25 @@ class Session:
             self._walk_tick(period)
             self._read_obs()
             return
-        action = None
+        action = dq = None
         if self.has_control and not self.estopped:
             with self._lock:
                 if self._target is not None:
                     step = self.max_speed * period
                     self._sent = self._sent + np.clip(self._target - self._sent, -step, step)
                     action = self._sent.copy()
+                wv = self._joint_vel
+                if wv is not None and time.monotonic() - self._joint_vel_at > VELOCITY_TIMEOUT:
+                    wv = self._joint_vel = None     # the page stopped repeating it
+            if action is not None and wv is not None:
+                dq = np.zeros(len(action))
+                dq[self._vel_idx] = wv
         if action is not None:
             from hirobot import Action, ControlMode
 
-            self.lease.send_action(Action(mode=ControlMode.POSITION, joint_target=action))
+            # A velocity-driven joint (Joint.drive) follows dq*; the others get dq* = 0.
+            self.lease.send_action(Action(mode=ControlMode.POSITION, joint_target=action,
+                                          joint_velocity=dq))
         self._read_obs()
 
     def _walk_tick(self, period: float) -> None:
@@ -747,6 +859,12 @@ class Session:
             "target": target, "sent": sent,
             "velocity": None if self._velocity is None else [float(x) for x in self._velocity],
         }
+        if self.velocity_joints:
+            wv = self._joint_vel
+            if wv is not None and time.monotonic() - self._joint_vel_at > VELOCITY_TIMEOUT:
+                wv = None
+            out["joint_velocity_cmd"] = {n: 0.0 if wv is None else float(wv[k])
+                                         for k, n in enumerate(self.velocity_joints)}
         if obs is None:
             return out
         out.update(
@@ -758,6 +876,7 @@ class Session:
             ee_poses={k: _floats(v) for k, v in obs.ee_poses.items()},
             cameras=sorted(obs.images),
             depth=sorted(getattr(obs, "depth", None) or {}),
+            extra=_extra(getattr(obs, "extra", None)),
         )
         return out
 
@@ -826,6 +945,8 @@ class Session:
             # A walking robot (whole-body control): walk commands, sliders only for its free joints.
             "joint_control": self.joint_control, "walking": self.walking,
             "direct_joints": list(self.direct_joints),
+            # Joints driven by velocity (wheels) in joint control: name -> slider limit (rad/s).
+            "velocity_joints": dict(self.velocity_joints),
             "velocity_limits": [[float(lo), float(hi)] for lo, hi in self.velocity_limits],
         }
 

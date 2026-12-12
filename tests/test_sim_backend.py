@@ -90,3 +90,52 @@ def test_mujoco_that_fails_to_start_falls_back_to_the_toy(monkeypatch):
         assert not isinstance(s.robot, Broken) and s.has_control
     finally:
         s.close()
+
+
+def _preset_without_model(tmp_path):
+    """A ``*_mujoco``-style preset (its own ``sim:``) whose MJCF is not on this machine."""
+    path = tmp_path / "so100_nomodel_mujoco.yaml"
+    path.write_text(f"""
+assembly:
+  name: so100-nomodel
+  parts:
+    body:
+      from: body/robotstudio/so100
+      overrides:
+        driver: {{type: toy}}
+        model: {{mjcf: {tmp_path / "missing" / "so100.xml"}}}
+sim:
+  viewer: false
+""")
+    return str(path)
+
+
+def test_a_preset_without_its_model_says_so_and_does_not_connect(tmp_path):
+    from hiapp.server import missing_model
+
+    config = _preset_without_model(tmp_path)
+    why = missing_model(config)
+    assert "not installed" in why and "so100.xml" in why
+    assert str(tmp_path) not in why   # no local path for the browser
+    assert missing_model("robotstudio_so100") == ""   # no sim: section, a model is there
+    client = TestClient(create_app())
+    r = client.post("/api/session", json={"config": config, "mode": "sim"})
+    assert r.status_code == 409 and r.json()["code"] == "model_missing", r.text
+    assert r.json()["detail"] == why
+    # The session there is stays: a refused connect does not close it.
+    assert client.post("/api/session", json={"config": "unitree_g1", "mode": "sim"}).status_code == 200
+    assert client.post("/api/session", json={"config": config, "mode": "sim"}).status_code == 409
+    assert client.get("/api/session").json()["connected"] is True
+    client.delete("/api/session")
+
+
+def test_the_missing_model_hint_is_hirobots_when_it_has_one(monkeypatch):
+    import hirobot.assets
+
+    from hiapp.server import model_hint
+
+    monkeypatch.setattr(hirobot.assets, "fetch_hint", lambda p: f"put {p} in place")
+    assert model_hint("x.xml") == "put x.xml in place"
+    # a fetch_hint that fails: hiApp's own hint.
+    monkeypatch.setattr(hirobot.assets, "fetch_hint", lambda p: 1 / 0)
+    assert "hirobot assets" in model_hint("x.xml")

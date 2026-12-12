@@ -484,6 +484,9 @@ dialog::backdrop { background: var(--backdrop); }
 .mode-opt.disabled { opacity: .35; pointer-events: none; cursor: not-allowed; }
 .dc-note { margin: 0; font-size: 12px; }
 .dc-note:empty { display: none; }
+.dc-missing { margin: 0; padding: 8px 12px; border-radius: 8px; font-size: 13px; overflow-wrap: anywhere;
+  user-select: text; background: var(--danger-bg); color: var(--danger); }
+.dc-missing[hidden] { display: none; }
 .real-only { display: none; flex-direction: column; gap: 8px; }
 .real-only.show { display: flex; }
 .real-only label { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 8px; }

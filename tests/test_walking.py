@@ -192,9 +192,35 @@ def test_velocity_limits_from_the_robot():
     lim = _velocity_limits([(-0.3, 0.8), (-0.5, 0.5), (-1.0, 1.0)])
     assert lim.tolist() == [[-0.3, 0.8], [-0.5, 0.5], [-1.0, 1.0]]
     assert _velocity_limits([0.2, 0.1, 0.4]).tolist() == [[-0.2, 0.2], [-0.1, 0.1], [-0.4, 0.4]]
+    # EngineAI's walking policy: forward only, no sideways step, turn while walking.
+    engineai = [[0.0, 0.8], [0.0, 0.0], [-0.5, 0.5]]
+    assert _velocity_limits(engineai).tolist() == engineai
     default = [[-x, x] for x in VELOCITY_LIMITS]
-    for bad in (None, [1, 2], [(0.1, 0.5)] * 3, [(-1, float("nan"))] * 3, "x"):
+    # PM01 (hiWBC bde4df7): it does not walk below vx 0.4, so the range leaves 0 out.
+    pm01 = [[0.4, 0.8], [0.0, 0.0], [-0.5, 0.5]]
+    assert _velocity_limits(pm01).tolist() == pm01
+    for bad in (None, [1, 2], [(0.5, 0.1)] * 3, [(-1, float("nan"))] * 3, "x",
+                [(0, 0)] * 3, [0, 0, 0], [(0.0, 0.8), (0.2, 0.1), (-0.5, 0.5)]):
         assert _velocity_limits(bad).tolist() == default
+
+
+def test_one_sided_and_zero_axes_clip_the_walk_command():
+    from hiapp.session import _clip_velocity, _velocity_limits
+
+    lim = _velocity_limits([[0.0, 0.8], [0.0, 0.0], [-0.5, 0.5]])
+    v = _clip_velocity(np.array([-0.4, 0.3, 0.9]), lim)
+    assert v.tolist() == [0.0, 0.0, 0.5]   # no backward, no sideways, turn capped
+
+
+def test_a_range_without_zero_lifts_slow_commands_and_keeps_stand():
+    from hiapp.session import _clip_velocity, _velocity_limits
+
+    lim = _velocity_limits([[0.4, 0.8], [0.0, 0.0], [-0.5, -0.1]])
+    assert _clip_velocity(np.array([0.2, 0.0, -0.05]), lim).tolist() == [0.4, 0.0, -0.1]
+    assert _clip_velocity(np.array([1.0, 0.0, -0.9]), lim).tolist() == [0.8, 0.0, -0.5]
+    # the other sign is not a direction the robot walks; 0 is stand
+    assert _clip_velocity(np.array([-0.3, 0.0, 0.3]), lim).tolist() == [0.0, 0.0, 0.0]
+    assert _clip_velocity(np.zeros(3), lim).tolist() == [0.0, 0.0, 0.0]
 
 
 def test_configs_tag_wbc_layers(tmp_path):

@@ -5,6 +5,38 @@ User-facing changes in each hiApp release, newest first. The format follows
 release may change the interface incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.5] - 2026-12-12
+
+hiRobot's new simulated robots, walking for all of them, and wheel speed control on Mondo
+Beni. Needs hiRobot 0.0.15.
+
+### Added
+
+- hiRobot's new MuJoCo robots: Mondo Beni (`mondo_beni_mujoco`), EngineAI PM01 and T800
+  (`engineai_pm01_mujoco`, `engineai_t800_mujoco`), and RoboParty RPO and RP1
+  (`roboparty_rpo_mujoco`, `roboparty_rp1_mujoco`). Their joints are grouped by limb
+  (left / right leg, arm, wheel, head) with short names.
+- With `hiapp[wbc]`, each of them gets a walking controller on the Motion page (Beni Loco,
+  EngineAI Loco, RoboParty Loco), walked with the keys or the arrow pad like the G1.
+- Mondo Beni's wheels have a speed slider in rad/s (±10) in joint control. A wheel spins
+  while the slider is held and stops when it is let go or the page is closed. It is not
+  offered while a walking controller drives the wheels. Without a balance controller Beni
+  tips over soon after its wheels turn, so on the ground this only shows that the wheels
+  respond.
+- The Info page lists **Robot readings**: the numbers a robot reports with each observation,
+  such as Beni's head gyro (`head_angular_velocity`). Robots that report none don't show it.
+- A sim robot whose model file is not on this machine is marked **Model not installed** in
+  the picker and on the Motion page, and cannot connect. Its card says how to put the model
+  in place (hiRobot's `fetch_hint`). A model installed while hiApp runs is picked up at once.
+
+### Changed
+
+- Walking speeds follow each controller's tested range on every axis, which may be one-sided
+  or zero. A direction the robot does not walk is greyed out on the arrow pad. A robot that
+  needs a minimum speed to step (EngineAI PM01 forward, 0.4 m/s) gets at least that speed
+  while a key is held, and the speed slider runs from that minimum up to the maximum.
+- hiApp needs hiRobot 0.0.15 or later (was 0.0.14); `hiapp[wbc]` installs hiWBC 0.0.7 (was 0.0.4).
+
 ## [0.0.4] - 2026-12-11
 
 Depth images from RGB-D cameras, and hiRobot's Pollen Robotics robots. Needs
@@ -128,6 +160,7 @@ hiRobot's command lease and safety gate. Needs hiRobot 0.0.8 or later.
   proxy.
 - English and Chinese interface, light and dark theme; a phone layout.
 
+[0.0.5]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.1...v0.0.2

@@ -156,6 +156,7 @@ function renderConfigs() {
       <div class="glyph">${glyph}</div>
       <div class="name">${c.name.replaceAll("_", "_<wbr>")}</div>
       <div class="meta">${c.error ? `<span class="tag bad">${t("connect.cant_load")}</span>` : `
+        ${c.missing ? `<span class="tag bad" title="${esc(c.missing)}">${t("connect.no_model")}</span>` : ""}
         <span class="tag">${kindLabel(c.kind)}</span>
         <span class="tag">${t("connect.n_joints", { n: c.dofs })}</span>
         ${c.cameras.length ? `<span class="tag">${t("connect.n_cameras", { n: c.cameras.length })}</span>` : ""}
@@ -195,6 +196,10 @@ function openConnect(c, page = "overview") {
   $("#dc-note").textContent = !c.sim_only ? ""
     : S.configs.some((x) => x.name === real && !x.sim_only) ? t("dc.sim_only_real", { real })
       : t("dc.sim_only");
+  // A *_mujoco preset whose model file is not installed: say how to put it in place, no Connect.
+  $("#dc-missing").hidden = !c.missing;
+  $("#dc-missing").textContent = c.missing ? t("dc.no_model", { why: c.missing }) : "";
+  $("#dc-ok").disabled = !!c.missing;
   $("#dc-real input[name=nic]").value = last.nic || "";
   const sync = () => $("#dc-real").classList.toggle("show",
     $("#dc-modes input:checked").value !== "sim");
@@ -420,7 +425,7 @@ function relabelOvTiles() {
 
 // Joint groups in body order, head to feet (the Joints UI's cards follow it).
 const GROUP_ORDER = ["head", "left arm", "right arm", "arm", "left hand", "right hand", "hand",
-  "waist", "left leg", "right leg", "leg", "joints"];
+  "waist", "left leg", "right leg", "leg", "left wheel", "right wheel", "wheel", "joints"];
 const groupRank = (g) => {
   // A part-prefixed group ("arm_a left arm") ranks by its limb, after the plain ones.
   const i = GROUP_ORDER.indexOf(g);
@@ -489,6 +494,14 @@ function updateHealth() {
 // A fixed-base arm robot is all arm: each arm (with its gripper) is one group, since its joint
 // names ("waist", "joint1") say nothing about limbs. With several parts, one that names no side
 // prefixes its groups ("arm_a arm").
+// The side a joint name gives: "left_" / "right_" in front, "_l" / "_r" at the end (EngineAI's
+// J00_HIP_PITCH_L), or a bare "l" / "r" before a digit or "w" (Beni's L1, LW). base is lower case.
+function nameSide(base) {
+  const m = /^(left|right)_/.exec(base) || /_(left|right)$/.exec(base);
+  if (m) return m[1];
+  const c = (/_([lr])$/.exec(base) || /^([lr])(?:\d+|w)$/.exec(base) || [])[1];
+  return c === "l" ? "left" : c === "r" ? "right" : "";
+}
 function groupsOf(s) {
   const fixedArm = s.kind === "arm" && !s.floating_base;
   const parts = Object.entries(s.parts || {}).filter(([p]) => p && p !== "(root)")
@@ -509,14 +522,18 @@ function groupsOf(s) {
     const base = n.slice(n.lastIndexOf("/") + 1).toLowerCase();
     const segs = part.toLowerCase().split(/[/_]/);
     const pside = segs.find((x) => x === "left" || x === "right") || "";
-    const side = pside || ((/^(left|right)_/.exec(base) || [])[1]) || "";
+    const side = pside || nameSide(base);
     let limb;
     if (fixedArm) limb = "arm";
     else if (/hand|finger|thumb|index|middle|ring|pinky|gripper/.test(base)) limb = "hand";
-    else if (/hip|knee|ankle/.test(base)) limb = "leg";
+    // A wheel turns without limit (Beni's LW / RW): its own card, apart from the leg.
+    else if (/wheel/.test(base) || (s.floating_base && !j.limit && /^[lr]w$/.test(base))) limb = "wheel";
+    else if (/hip|knee|ankle|thigh|shin/.test(base)) limb = "leg";
+    // Bare side + number (Beni's L1 hip, L2 knee): a leg of a floating-base robot.
+    else if (s.floating_base && /^[lr]\d+$/.test(base)) limb = "leg";
     else if (/shoulder|elbow|wrist|arm/.test(base)) limb = "arm";
     else if (/waist|torso|lumbar/.test(base)) limb = "waist";
-    else if (/head|neck/.test(base)) limb = "head";
+    else if (/head|neck|gimbal/.test(base)) limb = "head";
     else limb = "joints";
     // Waist and head have no side.
     let g = side && limb !== "waist" && limb !== "head" ? `${side} ${limb}` : limb;
@@ -546,8 +563,12 @@ function shortJointName(name, group = "") {
   // Inside a part that names the side, a side word in the joint's own name is local to the part
   // (ALOHA's gripper is "left/left_finger" and "right/left_finger"): drop it too, so both read
   // "finger". Otherwise only the group's own side is dropped.
-  if (side) n = n.replace(new RegExp(`^${partSide ? "(left|right)" : side}_`, "i"), "");
-  n = n.replace(/_joint$/i, "").replace(/([a-z])(\d+)$/i, "$1_$2");
+  if (side) {
+    const sides = partSide ? "(left|right)" : side, c = partSide ? "[lr]" : side[0];
+    n = n.replace(new RegExp(`^${sides}_`, "i"), "").replace(new RegExp(`_(${sides}|${c})$`, "i"), "");
+  }
+  // A leading index (EngineAI's "J00_"), a trailing "_joint"; "joint1" reads "joint 1".
+  n = n.replace(/^j\d+_/i, "").replace(/_joint$/i, "").replace(/([a-z]{2,})(\d+)$/i, "$1_$2");
   let words = n.split(/[_\s]+/).filter(Boolean);
   const limb = g.split(" ").pop();
   if (words.length > 1 && words[0].toLowerCase() === limb) words = words.slice(1);
@@ -586,6 +607,8 @@ function buildJoints() {
         class="num" data-i18n="jt.col_tgt">${t("jt.col_tgt")}</span><span class="num vel" data-i18n="jt.col_vel">${t("jt.col_vel")}</span></div>`;
     for (const i of idx) {
       const j = s.joints[i];
+      const vlim = (s.velocity_joints || {})[j.name];
+      if (vlim) { det.append(wheelRow(j, i, g, vlim)); continue; }
       const [lo, hi] = j.limit || [-Math.PI, Math.PI];
       const row = document.createElement("div"); row.className = "jrow"; row.dataset.i = i;
       row.dataset.name = j.name;
@@ -619,6 +642,43 @@ window.addEventListener("hiapp:lang", () => {
   }));
 });
 
+// A velocity-driven joint (a wheel, session.velocity_joints): the slider is rad/s within
+// ±limit, repeated to /api/joint_velocity every 0.1 s while held (the server drops it after
+// 0.3 s, so a closed tab stops the wheel), and back to 0 on release.
+const wheelHeld = {}; let wheelTimer = null;
+function wheelRow(j, i, g, lim) {
+  const row = document.createElement("div"); row.className = "jrow wheel"; row.dataset.i = i;
+  row.dataset.name = j.name; row.dataset.vlim = lim;
+  row.innerHTML = `
+    <span class="jn" title="${esc(j.name)}">${esc(shortJointName(j.name, g))}</span>
+    <div class="track" title="${esc(t("jt.wheel", { lim }))}"><div class="bar"></div><div class="meas"></div>
+      <input type="range" min="${-lim}" max="${lim}" step="0.01" value="0" data-control aria-label="${esc(j.name)} rad/s"></div>
+    <span class="num pos">—</span><span class="num tgt muted">—</span><span class="num vel muted">—</span>`;
+  const rng = $("input", row);
+  const release = () => {
+    if (!(j.name in wheelHeld)) return;
+    rng.value = 0; wheelHeld[j.name] = 0; wheelSend();
+    delete wheelHeld[j.name];
+    if (!Object.keys(wheelHeld).length) { clearInterval(wheelTimer); wheelTimer = null; }
+  };
+  rng.addEventListener("pointerdown", () => {
+    wheelHeld[j.name] = +rng.value;
+    if (!wheelTimer) wheelTimer = setInterval(wheelSend, 100);
+  });
+  rng.addEventListener("input", () => { if (j.name in wheelHeld) wheelHeld[j.name] = +rng.value; });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture", "blur"]) rng.addEventListener(ev, release);
+  row.addEventListener("click", (e) => { if (e.target !== rng) selectJoint(i); });
+  return row;
+}
+async function wheelSend() {
+  if (!Object.keys(wheelHeld).length) return;
+  try { await api("/api/joint_velocity", { method: "POST", body: { velocities: { ...wheelHeld } } }); }
+  catch (e) {
+    for (const k in wheelHeld) delete wheelHeld[k];
+    clearInterval(wheelTimer); wheelTimer = null; toast(errText(e), true);
+  }
+}
+
 // Throttle slider targets to ~25 Hz per joint; the server rate-limits motion anyway.
 const pending = {}; let flushT = null;
 function sendTarget(name, v) {
@@ -648,7 +708,9 @@ $("#joint-search").addEventListener("input", filterJoints);
 $("#btn-align").addEventListener("click", () => act("/api/align", {}, t("toast.aligned")));
 $("#btn-zero").addEventListener("click", async () => {
   if (!(await confirmReal(t("jt.zero"), t("cf.zero_body")))) return;
-  const targets = {}; for (const j of S.session.joints) {
+  const targets = {}, vj = S.session.velocity_joints || {};
+  for (const j of S.session.joints) {
+    if (vj[j.name]) continue;   // a wheel has no position to zero
     const [lo, hi] = j.limit || [-1, 1]; targets[j.name] = Math.min(Math.max(0, lo), hi);
   }
   act("/api/targets", { targets }, t("toast.zeroed"));
@@ -665,9 +727,13 @@ const walkHeld = new Set(); let walkTimer = null;
 function walkVector() {
   const s = S.session, f = +$("#walk-speed").value, v = [0, 0, 0];
   for (const k of walkHeld) { const [axis, sign] = WALK_KEYS[k]; v[axis] += sign; }
-  // velocity_limits is per axis [min, max]: forward scales by max, backward by |min|.
+  // velocity_limits is per axis [min, max]. The speed fraction c runs from the slowest the
+  // robot walks that way (0, or min when min > 0, e.g. PM01's vx 0.4) up to max; backward
+  // the same from min(max, 0) down to min.
   return v.map((x, i) => { const c = Math.max(-1, Math.min(1, x)) * f, [lo, hi] = s.velocity_limits[i];
-    return c >= 0 ? c * hi : -c * lo; });
+    if (c > 0) { if (hi <= 0) return 0; const b = Math.max(lo, 0); return b + c * (hi - b); }
+    if (c < 0) { if (lo >= 0) return 0; const b = Math.min(hi, 0); return b + c * (b - lo); }
+    return 0; });
 }
 async function walkSend() {
   try { await api("/api/velocity", { method: "POST", body: { velocity: walkVector() } }); }
@@ -717,6 +783,7 @@ function updateJoints() {
   const o = S.obs, s = S.session; if (!o || !o.joint_pos) return;
   for (const row of $$(".jrow")) {
     const i = +row.dataset.i, j = s.joints[i];
+    if (row.dataset.vlim) { updateWheel(row, i, j); continue; }
     const [lo, hi] = j.limit || [-Math.PI, Math.PI];
     const q = o.joint_pos[i];
     const frac = q == null ? 0 : (q - lo) / (hi - lo);
@@ -736,6 +803,19 @@ function updateJoints() {
     if (S.history.length > 200) S.history.shift();
     drawChart();
   }
+}
+
+// A wheel row: the marker is the measured velocity on the ±limit track; target is the command.
+function updateWheel(row, i, j) {
+  const o = S.obs, lim = +row.dataset.vlim;
+  const q = o.joint_pos[i], v = o.joint_vel ? o.joint_vel[i] : null;
+  const cmd = o.joint_velocity_cmd ? o.joint_velocity_cmd[j.name] : null;
+  const frac = v == null ? 0.5 : (v + lim) / (2 * lim);
+  $(".meas", row).style.left = `calc(${(Math.min(Math.max(frac, 0), 1) * 100).toFixed(2)}% - 1px)`;
+  $(".meas", row).classList.toggle("out", frac < 0 || frac > 1);
+  $(".pos", row).textContent = q == null ? "—" : signed(q, 2);
+  $(".tgt", row).textContent = cmd == null ? "—" : signed(cmd, 2);
+  $(".vel", row).textContent = v == null ? "—" : signed(v, 2);
 }
 
 function drawChart() {
@@ -1242,6 +1322,9 @@ function motionName(o) {
   const p = o.profile || o.id;
   if (p.startsWith("sonic/")) return "SONIC";
   if (p.startsWith("unitree_loco/")) return "Unitree LSTM";
+  if (p.startsWith("engineai_loco/")) return "EngineAI Loco";
+  if (p.startsWith("roboparty_loco/")) return "RoboParty Loco";
+  if (p.startsWith("beni_loco/")) return "Beni Loco";
   return p;
 }
 // "-0.8…1.0", or "±0.5" for a symmetric range; U+2212 for minus.
@@ -1277,9 +1360,12 @@ function motionCard(o, m) {
   ];
   if (!none) rows.push([t("motion.limits"), esc(motionLimits(o.velocity_limits))],
     [t("motion.files"), motionFiles(o.missing_files)]);
+  if (o.model_missing) {
+    rows.push([t("motion.model"), `<span class="warnc" title="${esc(o.model_missing)}">${t("connect.no_model")}</span>`]);
+  }
   rows.push([t("motion.config"), esc(none ? m.base || "—" : o.id)]);
   const btn = cur ? `<button class="btn" disabled>${t("motion.in_use")}</button>`
-    : `<button class="btn primary" data-motion="${esc(o.id)}"${m.switchable ? "" : " disabled"}>${t("motion.switch")}</button>`;
+    : `<button class="btn primary" data-motion="${esc(o.id)}"${m.switchable && !o.model_missing ? "" : " disabled"}>${t("motion.switch")}</button>`;
   return `<div class="panel motion-card${cur ? " cur" : ""}">
     <h3>${esc(motionName(o))}${cur ? `<span class="tag">${t("motion.current")}</span>` : ""}</h3>
     <p class="muted">${none ? t(S.session && !S.session.floating_base ? "motion.none_desc_fixed"
@@ -1531,9 +1617,24 @@ function updateMonStatus() {
       </div>` : NR}</div>
     <div><h4>${t("mon.sim_check")}</h4>${sim}</div></div>`;
   updateMonCtl();
+  updateMonObsExtra();
   // Vendor data.
   const ex = st.extra;
   $("#mon-extra").textContent = ex && Object.keys(ex).length ? JSON.stringify(ex, null, 2) : t("mon.not_reported");
+}
+
+// Observation.extra (numbers and small arrays the robot reports each tick, e.g. Beni's
+// head_angular_velocity), labelled by key; hidden for a robot that reports none.
+function updateMonObsExtra() {
+  const box = $("#mon-obs-extra"); if (!box) return;
+  const ex = (S.obs && S.obs.extra) || {}, keys = Object.keys(ex).sort();
+  box.hidden = !keys.length;
+  if (!keys.length) return;
+  const fmt = (v) => (v == null ? "—" : typeof v === "boolean" ? String(v) : signed(+v, 3));
+  $("#mon-obs-extra-body").innerHTML = `<div class="kv">${keys.map((k) => {
+    const v = ex[k];
+    return `<span>${esc(k)}</span><b class="wrap mono">${Array.isArray(v) ? v.map(fmt).join(" ") : fmt(v)}</b>`;
+  }).join("")}</div>`;
 }
 
 function updateMonCtl() {
@@ -1614,6 +1715,13 @@ function updateChrome() {
       if (own) rng.disabled = true;
     });
     $("#btn-zero").disabled = true;
+    // A direction the robot does not walk (a 0 limit, e.g. EngineAI's no backward step).
+    $$("[data-walk]").forEach((b) => {
+      const [axis, sign] = WALK_KEYS[b.dataset.walk], [lo, hi] = s.velocity_limits[axis];
+      const off = (sign > 0 ? hi : -lo) <= 0;
+      if (off) b.disabled = true;
+      b.title = off ? t("walk.cannot") : t(b.dataset.i18nTitle);
+    });
   }
   $("#walk-v").textContent = o && o.velocity ? o.velocity.map((x) => signed(x, 2)).join(" ") : "—";
   document.body.classList.toggle("estopped", !!(o && o.estopped));
@@ -1649,7 +1757,7 @@ function connectStream() {
     }
     S.obs = d; updateChrome();
     if (S.page === "overview") updateOverview();
-    if (S.page === "info") { updateMonLink(); updateMonCtl(); }
+    if (S.page === "info") { updateMonLink(); updateMonCtl(); updateMonObsExtra(); }
     // Joints updates on its own page, or when its UI is shown on the home stage.
     if (S.page === "joints" || S.page === "overview") updateJoints();
   };

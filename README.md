@@ -50,10 +50,10 @@ driver. hiApp adds no shortcut around them.
 
 ## Quick start
 
-hiApp needs hiRobot 0.0.14 or later; install it first:
+hiApp needs hiRobot 0.0.15 or later; install it first:
 
 ```bash
-pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.14"
+pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.15"
 git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
 pip install -e '.[camera]'
 hiapp                                  # opens the robot picker in a browser
@@ -66,14 +66,15 @@ cameras show "no frames yet". On a machine without a display, set `MUJOCO_GL=egl
 
 Install `hiapp[wbc]` (`pip install -e '.[camera,wbc]'`) to walk
 whole-body-controlled robots and get the Motion page; it brings in
-[hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.4.
+[hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.7.
 
 ## Using the interface
 
 1. **Pick a robot.** Without `--config`, the start page lists every built-in config; click
    one and choose **Sim** (safe to try anything), **Real · read-only** (watch, nothing moves)
    or **Real · control**. The robot name at the top left opens a menu to switch robots or
-   disconnect.
+   disconnect. A sim robot whose model file is not on this machine is marked **Model not
+   installed** and cannot connect; its card says how to put the model in place.
 2. **Take control.** The **Control** switch next to the robot name takes the command lease;
    without it the page only watches. On a real robot it asks first.
 3. **Home page.**
@@ -83,15 +84,22 @@ whole-body-controlled robots and get the Motion page; it brings in
    - The **card on the left** has the base attitude (a floating-base robot) and the joint
      sliders, scrolling inside the card (step 4).
    - On a robot with a whole-body controller, **W/S/A/D/Q/E** or the arrow pad at the bottom
-     right walk it, with a speed slider; letting go stands it.
+     right walk it, with a speed slider; letting go stands it. The speed stays within what the
+     controller was tested at: a direction the robot does not walk is greyed out, and a robot
+     that needs a minimum speed to step (EngineAI PM01) never gets less while a key is held.
    - **Hold** keeps the current pose. **Reset**, in the robot menu, moves the robot back to its
      initial pose.
 4. **Joint sliders.** One group per limb (click its name to open it), one row per joint: drag a slider to set a target
    (the robot follows at 0.5 rad/s at most), click a row to plot that joint in the chart
    above; the filter box finds a joint by name. **Align to current pose** sets every target to the measured pose; **Zero** sends
-   every joint to 0 (within its limits).
-5. **Other pages** (left bar): **Info** has the robot's facts, health and link timing;
-   **Motion** (robots with motion controls) picks the whole-body controller, in simulation;
+   every joint to 0 (within its limits). A wheel (Mondo Beni's) has a speed slider in rad/s
+   instead: it spins while you hold the slider and stops when you let go or close the page.
+   Without a balance controller Beni tips over soon after its wheels turn, so on the ground
+   this only shows that the wheels respond.
+5. **Other pages** (left bar): **Info** has the robot's facts, health and link timing, plus
+   **Robot readings** when the robot reports extra values (Beni's head gyro);
+   **Motion** (robots with motion controls) picks the whole-body controller, in simulation:
+   the Unitree G1, Mondo Beni, EngineAI PM01 and T800, RoboParty RPO and RP1 have one;
    **Skills** runs the robot's own actions (walking, gestures) with their parameters;
    **Log** lists every command the safety checks refused or that another program preempted.
 6. **E-stop**, at the top right, or the **Space** key: stops the robot at once. The page
