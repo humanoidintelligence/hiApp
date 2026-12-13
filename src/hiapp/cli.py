@@ -13,7 +13,7 @@ import argparse  # noqa: E402
 import socket  # noqa: E402
 import webbrowser  # noqa: E402
 from pathlib import Path  # noqa: E402
-from typing import List, Optional  # noqa: E402
+from typing import List, Optional, Tuple  # noqa: E402
 
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 ALL_HOSTS = ("0.0.0.0", "::")
@@ -42,6 +42,32 @@ def loopback_url(host: str, port: int) -> str:
     return f"http://[{local}]:{port}" if ":" in local else f"http://{local}:{port}"
 
 
+def data_home() -> Path:
+    """hiApp's data folder: ``$HIAPP_HOME``, else ``~/.cache/hiapp``."""
+    env = os.environ.get("HIAPP_HOME")
+    return Path(env).expanduser() if env else Path.home() / ".cache" / "hiapp"
+
+
+#: Where the accounts file was before 0.0.6; still used when the new default does not exist.
+OLD_USERS = Path("~/.hiapp/users.json")
+
+
+def users_file(explicit: Optional[Path]) -> Tuple[Path, str]:
+    """The accounts file to use, and a note to print (``""`` when there is none).
+
+    ``--users`` wins. Otherwise ``data_home()/users.json``; when that does not exist yet but
+    the old ``~/.hiapp/users.json`` does, the old file is kept so its accounts still work.
+    """
+    if explicit is not None:
+        return explicit, ""
+    new = data_home() / "users.json"
+    old = OLD_USERS.expanduser()
+    if not new.exists() and old.is_file():
+        return old, (f"hiApp accounts: using the old file {old}; the default is now {new} "
+                     "(move it there, or pass --users)")
+    return new, ""
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="hiapp", description="An app for hi-Series agentic robot software stacks."
@@ -59,8 +85,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--login", action="store_true",
                         help="Require an account even on this machine only (use behind a tunnel). "
                         "Listening on any other address always requires one.")
-    parser.add_argument("--users", type=Path, default=Path.home() / ".hiapp" / "users.json",
-                        help="Accounts file (default: ~/.hiapp/users.json).")
+    parser.add_argument("--users", type=Path, default=None,
+                        help="Accounts file (default: $HIAPP_HOME/users.json, "
+                        "$HIAPP_HOME defaulting to ~/.cache/hiapp).")
     # The Data page and its visualizer are not documented yet (unverified): hidden from --help.
     # --data: a directory of recorded datasets, one per subdirectory (env HIAPP_DATA).
     # --viz: a dataset visualizer build to run behind /viz (env HIAPP_VIZ).
@@ -81,7 +108,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     from hiapp.viz import Visualizer
 
     # Anyone who can open the page can move the robot: off this machine, ask for an account.
-    users = UserStore(args.users) if args.login or args.host not in LOCAL_HOSTS else None
+    users = None
+    if args.login or args.host not in LOCAL_HOSTS:
+        args.users, note = users_file(args.users)
+        if note:
+            print(note)
+        users = UserStore(args.users)
     data = DataRoot(args.data) if args.data is not None else None
     # The visualizer's server reads dataset files from this server over loopback (or, when it
     # listens on one other address only, there).

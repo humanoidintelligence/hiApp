@@ -53,7 +53,8 @@ pull request.
 - One topic per pull request. Keep refactors separate from behavior changes.
 - CI passes. Beyond the rules CI enforces, add no new `ruff check` findings in
   the files you touched.
-- Update the docs your change makes wrong: the README (and `README.zh-CN.md`).
+- Update the docs your change makes wrong: the README, the pages in `docs/` and
+  `examples/`, English and Chinese (`*.zh-CN.md`) together.
 - Commit messages: a short summary line, then what changed and why.
 - `.github/CODEOWNERS` assigns reviewers by path; `auth.py` and `server.py` are
   security-sensitive and have their own owners.

@@ -4,6 +4,23 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.6] - 2026-12-13
+
+在线文档、一个用脚本让机器人走路的示例，账号文件换了默认位置。需要 hiRobot 0.0.15。
+
+### 新增
+
+- 在线文档 <https://humanoidintelligence.github.io/hiApp/zh-CN/>，中英文：安装、各个页面、配置和 HTTP 接口。
+  同样的内容在 `docs/` 里。
+- `examples/walk_over_http.py` 用脚本通过 HTTP 接口让 MuJoCo 里的 Mondo Beni 走路（要 `hiapp[wbc]`）；
+  `examples/README.md` 列出所有示例。示例在源码包里，不在 wheel 里。
+
+### 变更
+
+- **不兼容**：账号文件默认改为 `~/.cache/hiapp/users.json`，新增环境变量 `HIAPP_HOME` 改这个目录（`--users` 仍然指定文件）。
+  只有旧的 `~/.hiapp/users.json` 时，hiApp 继续用它，并在启动时提示新的默认位置；把文件挪过去就换过来了。
+  hiApp 不会替你挪动或删除文件。
+
 ## [0.0.5] - 2026-12-12
 
 支持 hiRobot 新增的仿真机器人，它们都能走路；Mondo Beni 的轮子可以按速度控制。需要 hiRobot 0.0.15。
@@ -121,6 +138,7 @@ RGB-D 相机的深度图，以及 hiRobot 新增的 Pollen Robotics 机器人。
   之后的账号等管理员批准。可以放在隧道或反向代理后面用。
 - 中英文界面，浅色和深色主题，手机布局。
 
+[0.0.6]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.2...v0.0.3

@@ -6,7 +6,7 @@
 
 [OpenMOSS Group](https://openmoss.ai) / [Shanghai Innovation Institute](https://www.sii.edu.cn/) / [Fudan University](https://www.fudan.edu.cn/en/)
 
-**English** | [简体中文](./README.zh-CN.md) · **Docs:** [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+**English** | [简体中文](./README.zh-CN.md) · **Docs:** [Online docs](https://humanoidintelligence.github.io/hiApp/) · [Install](docs/install.md) · [Pages](docs/features.md) · [Configuration](docs/config.md) · [HTTP API](docs/api.md) · [Examples](examples/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 **Companions:** [hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiAgent](https://github.com/humanoidintelligence/hiAgent)
 
@@ -27,6 +27,8 @@
 <summary><b>Contents</b></summary>
 
 - [Introduction](#introduction)
+- [Unified interface](#unified-interface)
+- [Supported robots](#supported-robots)
 - [Quick start](#quick-start)
 - [Using the interface](#using-the-interface)
 - [Access](#access)
@@ -48,9 +50,38 @@ teleoperation and evaluation come later as modules in the same interface.
 Every command goes through hiRobot's whole stack: a command lease, the safety gate, then the
 driver. hiApp adds no shortcut around them.
 
+## Unified interface
+
+One command opens any [hiRobot](https://github.com/humanoidintelligence/hiRobot) config;
+another robot is another config name, with the same pages and the same HTTP API. The page is
+a client of that API, on the same port, and a script can call it too.
+
+| Part | What it is |
+| --- | --- |
+| Command | `hiapp --config <name> --mode sim\|view\|control`: MuJoCo (or the toy body), the real robot read-only, the real robot with commands |
+| Pages | Home, Info, Motion (robots with motion controls), Cameras, Joints, Skills, Log |
+| Session | `GET /api/configs`, `POST /api/session` `{"config", "mode"}`, `DELETE /api/session` |
+| Commands | `POST /api/claim`, `/api/targets`, `/api/joint_velocity`, `/api/motion`, `/api/velocity`, `/api/hold`, `/api/estop` |
+| Live data | `WS /api/stream`, `GET /api/status`, `GET /api/cameras/{name}.mjpg` (`/depth.mjpg` for depth) |
+
+Configs, the `Robot` contract and the safety gate are in
+[hiRobot](https://github.com/humanoidintelligence/hiRobot); the walking controllers in
+[hiWBC](https://github.com/humanoidintelligence/hiWBC).
+
+## Supported robots
+
+- **Every hiRobot config** (44 in 0.0.15): joint sliders, Info, Skills, Log and its cameras; with a body model also the 3D model and MuJoCo, without one (`agibot_g1`, `agibot_x1`, `mondo_beni_real`) the toy body.
+- **Walking and the Motion page** (`hiapp[wbc]`): Unitree G1 (`unitree_g1_mujoco_standing`), Mondo Beni, EngineAI PM01 and T800, RoboParty RPO and RP1 (`<robot>_mujoco`).
+- **Wheel speed sliders, Robot readings** (head gyro): Mondo Beni.
+- **Depth images**: the head camera of the MuJoCo Unitree G1 (`unitree_g1_mujoco`, `unitree_g1_dex3_mujoco`).
+
+Walking runs in simulation only, with the controller's runtime and policy files in place (see
+hiWBC); which real robots have drivers, and how to set each up, is in hiRobot's
+[supported robots](https://github.com/humanoidintelligence/hiRobot/blob/main/docs/supported_robots.md).
+
 ## Quick start
 
-hiApp needs hiRobot 0.0.15 or later; install it first:
+**Setup.** hiApp needs hiRobot 0.0.15 or later; install it first:
 
 ```bash
 pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.15"
@@ -60,13 +91,13 @@ hiapp                                  # opens the robot picker in a browser
 hiapp --config unitree_g1_mujoco       # connects to a MuJoCo G1 at start
 ```
 
-In sim mode every config with a body model runs in MuJoCo (fetch the models once with
-`hirobot assets fetch --all`); a config without one runs on hiRobot's simple toy body, whose
-cameras show "no frames yet". On a machine without a display, set `MUJOCO_GL=egl`.
+**Simulation.** Fetch the body models once with `hirobot assets fetch --all`; a config without
+one runs on hiRobot's toy body, whose cameras show "no frames yet". Without a display, set
+`MUJOCO_GL=egl`.
 
-Install `hiapp[wbc]` (`pip install -e '.[camera,wbc]'`) to walk
-whole-body-controlled robots and get the Motion page; it brings in
-[hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.7.
+**Walking.** `pip install -e '.[camera,wbc]'` adds
+[hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.7, for the walking robots and the
+Motion page.
 
 ## Using the interface
 
@@ -83,25 +114,24 @@ whole-body-controlled robots and get the Motion page; it brings in
      the 3D model on the big area.
    - The **card on the left** has the base attitude (a floating-base robot) and the joint
      sliders, scrolling inside the card (step 4).
-   - On a robot with a whole-body controller, **W/S/A/D/Q/E** or the arrow pad at the bottom
-     right walk it, with a speed slider; letting go stands it. The speed stays within what the
-     controller was tested at: a direction the robot does not walk is greyed out, and a robot
-     that needs a minimum speed to step (EngineAI PM01) never gets less while a key is held.
+   - On a walking robot, **W/S/A/D/Q/E** or the arrow pad at the bottom right walk it, with a
+     speed slider; letting go stands it. The speed stays within what the controller was tested
+     at: a direction it does not walk is greyed out, and a robot that needs a minimum speed to
+     step (EngineAI PM01) never gets less while a key is held.
    - **Hold** keeps the current pose. **Reset**, in the robot menu, moves the robot back to its
      initial pose.
-4. **Joint sliders.** One group per limb (click its name to open it), one row per joint: drag a slider to set a target
-   (the robot follows at 0.5 rad/s at most), click a row to plot that joint in the chart
-   above; the filter box finds a joint by name. **Align to current pose** sets every target to the measured pose; **Zero** sends
-   every joint to 0 (within its limits). A wheel (Mondo Beni's) has a speed slider in rad/s
-   instead: it spins while you hold the slider and stops when you let go or close the page.
-   Without a balance controller Beni tips over soon after its wheels turn, so on the ground
-   this only shows that the wheels respond.
+4. **Joint sliders.** One group per limb (click its name to open it), one row per joint: drag
+   a slider to set a target (followed at 0.5 rad/s at most), click a row to plot that joint;
+   the filter box finds a joint by name. **Align to current pose** sets every target to the
+   measured pose; **Zero** sends every joint to 0 (within its limits). A wheel has a speed
+   slider in rad/s instead: it spins while you hold the slider and stops when you let go or
+   close the page. Without a balance controller Beni tips over soon after its wheels turn, so
+   on the ground this only shows that the wheels respond.
 5. **Other pages** (left bar): **Info** has the robot's facts, health and link timing, plus
-   **Robot readings** when the robot reports extra values (Beni's head gyro);
-   **Motion** (robots with motion controls) picks the whole-body controller, in simulation:
-   the Unitree G1, Mondo Beni, EngineAI PM01 and T800, RoboParty RPO and RP1 have one;
-   **Skills** runs the robot's own actions (walking, gestures) with their parameters;
-   **Log** lists every command the safety checks refused or that another program preempted.
+   **Robot readings** when the robot reports extra values; **Motion** picks the whole-body
+   controller; **Skills** runs the robot's own actions (walking, gestures) with their
+   parameters; **Log** lists every command the safety checks refused or that another program
+   preempted.
 6. **E-stop**, at the top right, or the **Space** key: stops the robot at once. The page
    turns red and refuses every command until you click **Reset**.
 
@@ -129,14 +159,15 @@ The default bind is `127.0.0.1:8600`: only this computer can open it, and no acc
 hiapp --host 0.0.0.0 --config unitree_g1_mujoco
 # hiApp: http://127.0.0.1:8600/
 # hiApp on the network: http://192.168.1.20:8600/   <- open this on the other device
-# hiApp accounts: ~/.hiapp/users.json
+# hiApp accounts: ~/.cache/hiapp/users.json
 # hiApp setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
 ```
 
 - Listening on any address other than this computer requires an account. The first account
   registered becomes the admin and needs the setup code printed in the terminal; later
   accounts wait until the admin approves them on the Users page. Accounts are kept in
-  `~/.hiapp/users.json` (`--users` to change it). A login lasts 30 days and survives restarts.
+  `~/.cache/hiapp/users.json` (`HIAPP_HOME` moves the folder, `--users` the file). A login lasts
+  30 days and survives restarts.
 - The printed network address is the interface of the default route. With several interfaces
   (wired, Wi-Fi, VPN) the other device may need the address of another one (`ip addr`).
 - If the page does not open, check that both devices are on the same subnet, that the Wi-Fi

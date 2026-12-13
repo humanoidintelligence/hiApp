@@ -1,0 +1,3 @@
+# The sdist carries the examples; the wheel does not (they are not in a package).
+graft examples
+global-exclude __pycache__ *.py[cod]

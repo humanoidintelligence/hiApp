@@ -5,6 +5,26 @@ User-facing changes in each hiApp release, newest first. The format follows
 release may change the interface incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.6] - 2026-12-13
+
+Online docs, a walking example for scripts, and a new default place for the accounts file.
+Needs hiRobot 0.0.15.
+
+### Added
+
+- Online documentation at <https://humanoidintelligence.github.io/hiApp/>, in English and
+  Chinese: install, the pages, configuration, and the HTTP API. The same pages are in `docs/`.
+- `examples/walk_over_http.py` walks Mondo Beni in MuJoCo from a script over the HTTP API
+  (needs `hiapp[wbc]`); `examples/README.md` lists the examples. They are in the source
+  distribution, not in the wheel.
+
+### Changed
+
+- **breaking**: the accounts file is now `~/.cache/hiapp/users.json` by default, and the new `HIAPP_HOME`
+  environment variable moves the folder (`--users` still picks the file). If only the old
+  `~/.hiapp/users.json` exists, hiApp keeps using it and says at start where the new default
+  is; move the file there to switch. Nothing is moved or deleted for you.
+
 ## [0.0.5] - 2026-12-12
 
 hiRobot's new simulated robots, walking for all of them, and wheel speed control on Mondo
@@ -160,6 +180,7 @@ hiRobot's command lease and safety gate. Needs hiRobot 0.0.8 or later.
   proxy.
 - English and Chinese interface, light and dark theme; a phone layout.
 
+[0.0.6]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.2...v0.0.3

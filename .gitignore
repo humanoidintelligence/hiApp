@@ -82,3 +82,13 @@ memory/
 .claude/*
 !.claude/rules/
 !.claude/agents/
+
+# Docs site build (docs/, Jekyll)
+docs/_site/
+docs/vendor/
+docs/.bundle/
+docs/.jekyll-cache/
+docs/.jekyll-metadata
+
+# MuJoCo writes this into the current directory
+MUJOCO_LOG.TXT
