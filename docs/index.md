@@ -20,7 +20,7 @@ hardware; every command goes through hiRobot's command lease and safety gate.
 ## Quick start
 
 ```bash
-pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.15"
+pip install 'hirobot[sim,assets]'
 git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
 pip install -e '.[camera]'
 hirobot assets fetch --all             # the robots' body models, once

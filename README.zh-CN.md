@@ -79,7 +79,7 @@ hiUI 在 0.0.7 之前叫 hiApp（包名和命令都是 `hiapp`）。
 **安装。** hiUI 需要 hiRobot 0.0.15 或更新版本，先装它：
 
 ```bash
-pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.15"
+pip install 'hirobot[sim,assets]'
 git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
 pip install -e '.[camera]'
 hiui                                  # 在浏览器里打开机器人选择页
@@ -90,7 +90,7 @@ hiui --config unitree_g1_mujoco       # 启动时就连上 MuJoCo 里的 G1
 它的相机显示"还没有画面"。没有显示器时设 `MUJOCO_GL=egl`。
 
 **走路。** `pip install -e '.[camera,wbc]'` 会装上 [hiWBC](https://github.com/humanoidintelligence/hiWBC)
-0.0.7，用于会走路的机器人和运控页。
+0.0.8 或更新版本，用于会走路的机器人和运控页。
 
 ## 界面操作
 

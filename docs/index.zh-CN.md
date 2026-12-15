@@ -17,7 +17,7 @@ hiUI 是给 hi 软件栈最终用户的网页应用。选一台机器人，看�
 ## 快速开始
 
 ```bash
-pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.15"
+pip install 'hirobot[sim,assets]'
 git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
 pip install -e '.[camera]'
 hirobot assets fetch --all             # 机器人的本体模型，下载一次

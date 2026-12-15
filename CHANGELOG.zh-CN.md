@@ -4,6 +4,15 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.8] - 2026-12-15
+
+走路用的 extra 改从 PyPI 装 hiWBC。
+
+### 变更
+
+- `pip install 'hiui[wbc]'` 从 PyPI 装 hiWBC 0.0.8 或更新版本，原来是从 git 仓库装 hiWBC 0.0.7。
+  安装说明里的 hiRobot 也改从 PyPI 装。
+
 ## [0.0.7] - 2026-12-15
 
 hiApp 改名为 hiUI。
@@ -150,6 +159,7 @@ RGB-D 相机的深度图，以及 hiRobot 新增的 Pollen Robotics 机器人。
   之后的账号等管理员批准。可以放在隧道或反向代理后面用。
 - 中英文界面，浅色和深色主题，手机布局。
 
+[0.0.8]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.4...v0.0.5

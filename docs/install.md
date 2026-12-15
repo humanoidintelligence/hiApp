@@ -40,11 +40,10 @@ python -m pip install --upgrade pip
 ## 2. Install hiRobot and hiUI
 
 hiUI drives robots through [hiRobot](https://github.com/humanoidintelligence/hiRobot) 0.0.15
-or later, which is not on PyPI yet. Install it from its repository first, then hiUI from the
-clone:
+or later. Install it from PyPI first, then hiUI from the clone:
 
 ```bash
-pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.15"
+pip install 'hirobot[sim,assets]'
 pip install -e '.[camera]'
 ```
 
@@ -103,7 +102,7 @@ In Sim hiUI takes control at once, so the joint sliders move the simulated robot
 pip install -e '.[camera,wbc]'
 ```
 
-This installs [hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.7, the whole-body
+This installs [hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.8 or later, the whole-body
 controllers that walk Unitree G1 (`unitree_g1_mujoco_standing`), Mondo Beni, EngineAI PM01 and
 T800, RoboParty RPO and RP1 (`<robot>_mujoco`). Each controller also needs its runtime and
 policy files; hiWBC says which and where. Connect the robot in Sim, then pick a controller

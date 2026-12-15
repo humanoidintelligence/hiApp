@@ -8,8 +8,7 @@ how to set up, what a change has to respect, and how to send it.
 
 ```bash
 git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
-# hiRobot is not on PyPI yet: install it from its repository first
-pip install "hirobot[sim,camera] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.15"
+pip install 'hirobot[sim,camera]'
 pip install -e '.[camera,dev]'
 python -m pytest                 # run from the repo root; uses hiRobot's toy and MuJoCo robots
 ruff check .                     # what CI enforces (rules in pyproject.toml)

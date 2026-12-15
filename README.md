@@ -86,7 +86,7 @@ hiWBC); which real robots have drivers, and how to set each up, is in hiRobot's
 **Setup.** hiUI needs hiRobot 0.0.15 or later; install it first:
 
 ```bash
-pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.15"
+pip install 'hirobot[sim,assets]'
 git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
 pip install -e '.[camera]'
 hiui                                  # opens the robot picker in a browser
@@ -98,7 +98,7 @@ one runs on hiRobot's toy body, whose cameras show "no frames yet". Without a di
 `MUJOCO_GL=egl`.
 
 **Walking.** `pip install -e '.[camera,wbc]'` adds
-[hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.7, for the walking robots and the
+[hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.8 or later, for the walking robots and the
 Motion page.
 
 ## Using the interface

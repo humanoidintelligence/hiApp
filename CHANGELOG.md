@@ -5,6 +5,15 @@ User-facing changes in each hiUI (formerly hiApp) release, newest first. The for
 release may change the interface incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.8] - 2026-12-15
+
+The walking extra installs hiWBC from PyPI.
+
+### Changed
+
+- `pip install 'hiui[wbc]'` installs hiWBC 0.0.8 or later from PyPI; it was hiWBC 0.0.7 from its
+  git repository. The install instructions also take hiRobot from PyPI.
+
 ## [0.0.7] - 2026-12-15
 
 hiApp is now hiUI.
@@ -195,6 +204,7 @@ hiRobot's command lease and safety gate. Needs hiRobot 0.0.8 or later.
   proxy.
 - English and Chinese interface, light and dark theme; a phone layout.
 
+[0.0.8]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.4...v0.0.5

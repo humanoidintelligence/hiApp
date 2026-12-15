@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hiui"
-version = "0.0.7"
+version = "0.0.8"
 description = "An app for hi-Series agentic robot software stacks."
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -44,7 +44,7 @@ Changelog = "https://github.com/humanoidintelligence/hiUI/blob/main/CHANGELOG.md
 camera = ["opencv-python"]
 dev = ["pytest", "ruff", "httpx"]
 # Walking whole-body-controlled robots and the Motion page.
-wbc = ["hiwbc @ git+https://github.com/humanoidintelligence/hiWBC.git@v0.0.7"]
+wbc = ["hiwbc>=0.0.8"]
 
 [project.scripts]
 hiui = "hiui.cli:main"
