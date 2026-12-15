@@ -2,8 +2,8 @@
 
 English | [简体中文](./install.zh-CN.md)
 
-This page takes you from a fresh clone to the hiUI page open in a browser, on a simulated
-robot. Flags and environment variables are listed in [config.md](config.md); what each page
+This page takes you from a fresh Python environment to the hiUI page open in a browser, on a
+simulated robot. Flags and environment variables are listed in [config.md](config.md); what each page
 does is in [features.md](features.md).
 
 ## Contents
@@ -20,7 +20,7 @@ does is in [features.md](features.md).
 
 ## Requirements
 
-- Linux or macOS, Python 3.10 or newer, git.
+- Linux or macOS, Python 3.10 or newer.
 - A browser on the same computer, or on a phone or another computer on the same network
   ([config.md](config.md#open-hiui-from-a-phone-or-another-computer)).
 - No GPU and no robot. Real robots come later, after you know the app in simulation.
@@ -31,7 +31,6 @@ Any environment with Python 3.10 or newer works: a virtualenv, a conda environme
 another tool. With the standard library's `venv`:
 
 ```bash
-git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install --upgrade pip
@@ -40,18 +39,21 @@ python -m pip install --upgrade pip
 ## 2. Install hiRobot and hiUI
 
 hiUI drives robots through [hiRobot](https://github.com/humanoidintelligence/hiRobot) 0.0.15
-or later. Install it from PyPI first, then hiUI from the clone:
+or later. Both are on PyPI ([hiui](https://pypi.org/project/hiui/),
+[hirobot](https://pypi.org/project/hirobot/)):
 
 ```bash
 pip install 'hirobot[sim,assets]'
-pip install -e '.[camera]'
+pip install 'hiui[camera]'
 ```
+
+To work on hiUI itself, install it from a clone instead: `git clone https://github.com/humanoidintelligence/hiUI.git`,
+`cd hiUI`, then `pip install -e '.[camera,dev]'` (see [CONTRIBUTING](https://github.com/humanoidintelligence/hiUI/blob/main/CONTRIBUTING.md)).
 
 - `hirobot[sim]` adds MuJoCo, for simulated robots; `[assets]` adds the model download
   (step 4). hiUI's `[camera]` adds OpenCV, which the camera views need; without it they
   answer "camera view needs opencv-python".
-- `[wbc]` adds the walking controllers (step 5). To run the tests as well, add `dev`:
-  `pip install -e '.[camera,dev]'`.
+- `[wbc]` adds the walking controllers (step 5).
 
 ## 3. Start hiUI
 
@@ -99,7 +101,7 @@ In Sim hiUI takes control at once, so the joint sliders move the simulated robot
 ## 5. Walking robots (optional)
 
 ```bash
-pip install -e '.[camera,wbc]'
+pip install 'hiui[camera,wbc]'
 ```
 
 This installs [hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.8 or later, the whole-body
@@ -135,9 +137,9 @@ and cameras when one is.
 
 | What you see | What to do |
 |---|---|
-| `pip` cannot find `hirobot>=0.0.15` | Install hiRobot from its repository first (step 2). |
+| `pip` cannot find `hirobot>=0.0.15` | Install hiRobot from PyPI first (step 2); with a mirror, add `-i https://pypi.org/simple`. |
 | `address already in use` | Another program uses port 8600: `hiui --port 8601`. |
 | A card says **Model not installed** | Run the command on the card, or `hirobot assets fetch --all` (step 4). |
 | The camera tiles stay black on a server | Start with `MUJOCO_GL=egl` (step 6). |
-| "camera view needs opencv-python" | `pip install -e '.[camera]'`. |
+| "camera view needs opencv-python" | `pip install 'hiui[camera]'`. |
 | No Motion item in the side bar | Install `.[wbc]` (step 5) and connect a walking robot. |

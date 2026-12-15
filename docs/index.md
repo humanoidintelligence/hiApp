@@ -21,8 +21,7 @@ hardware; every command goes through hiRobot's command lease and safety gate.
 
 ```bash
 pip install 'hirobot[sim,assets]'
-git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
-pip install -e '.[camera]'
+pip install 'hiui[camera]'
 hirobot assets fetch --all             # the robots' body models, once
 hiui                                  # opens the robot picker in a browser
 hiui --config unitree_g1_mujoco       # connects to a MuJoCo G1 at start
@@ -34,7 +33,7 @@ hiui --config unitree_g1_mujoco       # connects to a MuJoCo G1 at start
 
 | Page | What is in it |
 | --- | --- |
-| [Install](install.md) | From a fresh clone to a simulated robot in the browser |
+| [Install](install.md) | From a fresh Python environment to a simulated robot in the browser |
 | [Pages](features.md) | What each page of the app shows and does |
 | [Configuration](config.md) | Flags, environment variables, connection modes, accounts, phone and tunnel access |
 | [HTTP API](api.md) | The API the page uses, for your own scripts |

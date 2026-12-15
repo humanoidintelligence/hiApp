@@ -6,7 +6,7 @@
 
 [OpenMOSS Group](https://openmoss.ai) / [Shanghai Innovation Institute](https://www.sii.edu.cn/) / [Fudan University](https://www.fudan.edu.cn/en/)
 
-**English** | [简体中文](./README.zh-CN.md) · **Docs:** [Online docs](https://humanoidintelligence.github.io/hiUI/) · [Install](docs/install.md) · [Pages](docs/features.md) · [Configuration](docs/config.md) · [HTTP API](docs/api.md) · [Examples](examples/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+**English** | [简体中文](./README.zh-CN.md) · **Docs:** [Online docs](https://humanoidintelligence.github.io/hiUI/) · [Install](docs/install.md) · [Pages](docs/features.md) · [Configuration](docs/config.md) · [HTTP API](docs/api.md) · [Examples](examples/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [PyPI](https://pypi.org/project/hiui/)
 
 **Companions:** [hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiAgent](https://github.com/humanoidintelligence/hiAgent)
 
@@ -83,12 +83,11 @@ hiWBC); which real robots have drivers, and how to set each up, is in hiRobot's
 
 ## Quick start
 
-**Setup.** hiUI needs hiRobot 0.0.15 or later; install it first:
+**Setup.** hiUI needs hiRobot 0.0.15 or later; both are on PyPI:
 
 ```bash
 pip install 'hirobot[sim,assets]'
-git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
-pip install -e '.[camera]'
+pip install 'hiui[camera]'            # from source: git clone, then pip install -e '.[camera]'
 hiui                                  # opens the robot picker in a browser
 hiui --config unitree_g1_mujoco       # connects to a MuJoCo G1 at start
 ```
@@ -97,7 +96,7 @@ hiui --config unitree_g1_mujoco       # connects to a MuJoCo G1 at start
 one runs on hiRobot's toy body, whose cameras show "no frames yet". Without a display, set
 `MUJOCO_GL=egl`.
 
-**Walking.** `pip install -e '.[camera,wbc]'` adds
+**Walking.** `pip install 'hiui[camera,wbc]'` adds
 [hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.8 or later, for the walking robots and the
 Motion page.
 

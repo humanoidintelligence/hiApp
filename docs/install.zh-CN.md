@@ -2,7 +2,7 @@
 
 [English](./install.md) | 简体中文
 
-本页从克隆仓库开始，到在浏览器里打开 hiUI、连上一台仿真机器人。命令行参数和环境变量见
+本页从新建的 Python 环境开始，到在浏览器里打开 hiUI、连上一台仿真机器人。命令行参数和环境变量见
 [config.zh-CN.md](config.zh-CN.md)；每个页面能做什么见 [features.zh-CN.md](features.zh-CN.md)。
 
 ## 目录
@@ -19,7 +19,7 @@
 
 ## 需要什么
 
-- Linux 或 macOS，Python 3.10 或更新版本，git。
+- Linux 或 macOS，Python 3.10 或更新版本。
 - 同一台电脑上的浏览器，或者同一网络里的手机、另一台电脑（见
   [config.zh-CN.md](config.zh-CN.md#从手机或另一台电脑打开)）。
 - 不需要 GPU，也不需要机器人。先在仿真里熟悉界面，再接真机。
@@ -29,7 +29,6 @@
 任何 Python 3.10 或更新版本的环境都行：virtualenv、conda 环境或别的工具。用标准库的 `venv`：
 
 ```bash
-git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install --upgrade pip
@@ -38,16 +37,19 @@ python -m pip install --upgrade pip
 ## 2. 装 hiRobot 和 hiUI
 
 hiUI 通过 [hiRobot](https://github.com/humanoidintelligence/hiRobot) 0.0.15 或更新版本驱动机器人。
-先从 PyPI 装它，再从克隆目录装 hiUI：
+两个都在 PyPI 上（[hiui](https://pypi.org/project/hiui/)、[hirobot](https://pypi.org/project/hirobot/)）：
 
 ```bash
 pip install 'hirobot[sim,assets]'
-pip install -e '.[camera]'
+pip install 'hiui[camera]'
 ```
+
+要改 hiUI 自己的代码，就从克隆目录装：`git clone https://github.com/humanoidintelligence/hiUI.git`、`cd hiUI`，
+再 `pip install -e '.[camera,dev]'`（见 [CONTRIBUTING](https://github.com/humanoidintelligence/hiUI/blob/main/CONTRIBUTING.md)）。
 
 - `hirobot[sim]` 带上 MuJoCo，用于仿真机器人；`[assets]` 带上模型下载（第 4 步）。hiUI 的 `[camera]`
   带上 OpenCV，相机画面要用；没装时相机显示 "camera view needs opencv-python"。
-- `[wbc]` 带上走路控制器（第 5 步）。要跑测试再加 `dev`：`pip install -e '.[camera,dev]'`。
+- `[wbc]` 带上走路控制器（第 5 步）。
 
 ## 3. 启动 hiUI
 
@@ -91,7 +93,7 @@ hirobot assets list                 # 看已经有哪些
 ## 5. 会走路的机器人（可选）
 
 ```bash
-pip install -e '.[camera,wbc]'
+pip install 'hiui[camera,wbc]'
 ```
 
 这会装上 [hiWBC](https://github.com/humanoidintelligence/hiWBC) 0.0.8 或更新版本，即让 Unitree G1
@@ -123,9 +125,9 @@ curl -s http://127.0.0.1:8600/api/session
 
 | 看到什么 | 怎么办 |
 |---|---|
-| `pip` 找不到 `hirobot>=0.0.15` | 先从 hiRobot 的仓库装它（第 2 步）。 |
+| `pip` 找不到 `hirobot>=0.0.15` | 先从 PyPI 装 hiRobot（第 2 步）；用了镜像时加 `-i https://pypi.org/simple`。 |
 | `address already in use` | 8600 端口被别的程序占了：`hiui --port 8601`。 |
 | 卡片上标**模型未安装** | 运行卡片上写的命令，或 `hirobot assets fetch --all`（第 4 步）。 |
 | 服务器上相机格子一直是黑的 | 启动时加 `MUJOCO_GL=egl`（第 6 步）。 |
-| "camera view needs opencv-python" | `pip install -e '.[camera]'`。 |
+| "camera view needs opencv-python" | `pip install 'hiui[camera]'`。 |
 | 侧栏没有"运控" | 装 `.[wbc]`（第 5 步），再连一台会走路的机器人。 |

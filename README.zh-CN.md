@@ -6,7 +6,7 @@
 
 [OpenMOSS](https://openmoss.ai) / [上海创智学院](https://www.sii.edu.cn/) / [复旦大学](https://www.fudan.edu.cn/)
 
-[English](./README.md) | **简体中文** · **文档：** [在线文档](https://humanoidintelligence.github.io/hiUI/zh-CN/) · [安装](docs/install.zh-CN.md) · [页面](docs/features.zh-CN.md) · [配置](docs/config.zh-CN.md) · [HTTP 接口](docs/api.zh-CN.md) · [示例](examples/README.md) · [更新日志](CHANGELOG.zh-CN.md) · [贡献指南](CONTRIBUTING.md)
+[English](./README.md) | **简体中文** · **文档：** [在线文档](https://humanoidintelligence.github.io/hiUI/zh-CN/) · [安装](docs/install.zh-CN.md) · [页面](docs/features.zh-CN.md) · [配置](docs/config.zh-CN.md) · [HTTP 接口](docs/api.zh-CN.md) · [示例](examples/README.md) · [更新日志](CHANGELOG.zh-CN.md) · [贡献指南](CONTRIBUTING.md) · [PyPI](https://pypi.org/project/hiui/)
 
 **配套项目：** [hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiAgent](https://github.com/humanoidintelligence/hiAgent)
 
@@ -76,12 +76,11 @@ hiUI 在 0.0.7 之前叫 hiApp（包名和命令都是 `hiapp`）。
 
 ## 快速开始
 
-**安装。** hiUI 需要 hiRobot 0.0.15 或更新版本，先装它：
+**安装。** hiUI 需要 hiRobot 0.0.15 或更新版本，两个都在 PyPI 上：
 
 ```bash
 pip install 'hirobot[sim,assets]'
-git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
-pip install -e '.[camera]'
+pip install 'hiui[camera]'            # 从源码装：git clone 后 pip install -e '.[camera]'
 hiui                                  # 在浏览器里打开机器人选择页
 hiui --config unitree_g1_mujoco       # 启动时就连上 MuJoCo 里的 G1
 ```
@@ -89,7 +88,7 @@ hiui --config unitree_g1_mujoco       # 启动时就连上 MuJoCo 里的 G1
 **仿真。** 先用 `hirobot assets fetch --all` 下载一次本体模型；没有模型的配置跑 hiRobot 的 toy 本体，
 它的相机显示"还没有画面"。没有显示器时设 `MUJOCO_GL=egl`。
 
-**走路。** `pip install -e '.[camera,wbc]'` 会装上 [hiWBC](https://github.com/humanoidintelligence/hiWBC)
+**走路。** `pip install 'hiui[camera,wbc]'` 会装上 [hiWBC](https://github.com/humanoidintelligence/hiWBC)
 0.0.8 或更新版本，用于会走路的机器人和运控页。
 
 ## 界面操作

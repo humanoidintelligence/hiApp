@@ -18,8 +18,7 @@ hiUI 是给 hi 软件栈最终用户的网页应用。选一台机器人，看�
 
 ```bash
 pip install 'hirobot[sim,assets]'
-git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
-pip install -e '.[camera]'
+pip install 'hiui[camera]'
 hirobot assets fetch --all             # 机器人的本体模型，下载一次
 hiui                                  # 在浏览器里打开机器人选择页
 hiui --config unitree_g1_mujoco       # 启动时就连上 MuJoCo 里的 G1
@@ -31,7 +30,7 @@ hiui --config unitree_g1_mujoco       # 启动时就连上 MuJoCo 里的 G1
 
 | 页面 | 内容 |
 | --- | --- |
-| [安装](install.zh-CN.md) | 从克隆仓库到在浏览器里连上一台仿真机器人 |
+| [安装](install.zh-CN.md) | 从新建的 Python 环境到在浏览器里连上一台仿真机器人 |
 | [页面](features.zh-CN.md) | 应用里每个页面显示什么、能做什么 |
 | [配置](config.zh-CN.md) | 命令行参数、环境变量、连接方式、账号、从手机和隧道访问 |
 | [HTTP 接口](api.zh-CN.md) | 网页用的接口，你的脚本也能用 |
