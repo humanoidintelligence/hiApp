@@ -1,0 +1,70 @@
+# Build a tagged release and upload it to PyPI with Trusted Publishing (no token).
+# A published GitHub Release uploads it; workflow_dispatch builds any tag, and uploads only
+# with upload=true. The PyPI publisher for project hiui names this repository, publish.yml
+# and the environment "pypi".
+name: publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build, e.g. v0.0.7"
+        required: true
+      upload:
+        description: "Upload to PyPI"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - name: Tag matches the built version
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          ls dist
+          ls dist | grep -q -- "-${TAG#v}[-.]" || { echo "dist does not match $TAG"; exit 1; }
+      - name: No direct URL dependencies (PyPI rejects them)
+        run: |
+          python - <<'EOF'
+          import glob, sys, zipfile
+          whl = glob.glob("dist/*.whl")[0]
+          with zipfile.ZipFile(whl) as z:
+              meta = z.read(next(n for n in z.namelist() if n.endswith(".dist-info/METADATA"))).decode()
+          bad = [l for l in meta.splitlines() if l.startswith("Requires-Dist:") and " @ " in l]
+          print("\n".join(bad) or "no direct URL dependencies")
+          sys.exit(1 if bad else 0)
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    if: github.event_name == 'release' || inputs.upload
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
