@@ -68,3 +68,7 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # A version already on PyPI is skipped, not an error: a Release created
+          # after a manual upload of the same tag then succeeds without uploading.
+          skip-existing: true
