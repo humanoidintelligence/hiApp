@@ -1,16 +1,16 @@
-# 安装和启动 hiApp
+# 安装和启动 hiUI
 
 [English](./install.md) | 简体中文
 
-本页从克隆仓库开始，到在浏览器里打开 hiApp、连上一台仿真机器人。命令行参数和环境变量见
+本页从克隆仓库开始，到在浏览器里打开 hiUI、连上一台仿真机器人。命令行参数和环境变量见
 [config.zh-CN.md](config.zh-CN.md)；每个页面能做什么见 [features.zh-CN.md](features.zh-CN.md)。
 
 ## 目录
 
 - [需要什么](#需要什么)
 - [1. 建 Python 环境](#1-建-python-环境)
-- [2. 装 hiRobot 和 hiApp](#2-装-hirobot-和-hiapp)
-- [3. 启动 hiApp](#3-启动-hiapp)
+- [2. 装 hiRobot 和 hiUI](#2-装-hirobot-和-hiui)
+- [3. 启动 hiUI](#3-启动-hiui)
 - [4. MuJoCo 里的机器人](#4-mujoco-里的机器人)
 - [5. 会走路的机器人（可选）](#5-会走路的机器人可选)
 - [6. 没有显示器的电脑](#6-没有显示器的电脑)
@@ -29,43 +29,43 @@
 任何 Python 3.10 或更新版本的环境都行：virtualenv、conda 环境或别的工具。用标准库的 `venv`：
 
 ```bash
-git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
+git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install --upgrade pip
 ```
 
-## 2. 装 hiRobot 和 hiApp
+## 2. 装 hiRobot 和 hiUI
 
-hiApp 通过 [hiRobot](https://github.com/humanoidintelligence/hiRobot) 0.0.15 或更新版本驱动机器人，
-hiRobot 还没上 PyPI。先从它的仓库装，再从克隆目录装 hiApp：
+hiUI 通过 [hiRobot](https://github.com/humanoidintelligence/hiRobot) 0.0.15 或更新版本驱动机器人，
+hiRobot 还没上 PyPI。先从它的仓库装，再从克隆目录装 hiUI：
 
 ```bash
 pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.15"
 pip install -e '.[camera]'
 ```
 
-- `hirobot[sim]` 带上 MuJoCo，用于仿真机器人；`[assets]` 带上模型下载（第 4 步）。hiApp 的 `[camera]`
+- `hirobot[sim]` 带上 MuJoCo，用于仿真机器人；`[assets]` 带上模型下载（第 4 步）。hiUI 的 `[camera]`
   带上 OpenCV，相机画面要用；没装时相机显示 "camera view needs opencv-python"。
 - `[wbc]` 带上走路控制器（第 5 步）。要跑测试再加 `dev`：`pip install -e '.[camera,dev]'`。
 
-## 3. 启动 hiApp
+## 3. 启动 hiUI
 
 ```bash
-hiapp
+hiui
 ```
 
-hiApp 打印地址，并在浏览器里打开它：
+hiUI 打印地址，并在浏览器里打开它：
 
 ```
-hiApp: http://127.0.0.1:8600/
+hiUI: http://127.0.0.1:8600/
 ```
 
 第一页是机器人选择页，每个 hiRobot 内置配置一张卡片。点一张卡片，保持"仿真"，点"连接"。
 想启动时就连上，就写出配置名：
 
 ```bash
-hiapp --config unitree_g1_mujoco
+hiui --config unitree_g1_mujoco
 ```
 
 按 Ctrl-C 停止服务。自己打开页面时加 `--no-browser`，8600 端口被占时用 `--port N`。
@@ -82,11 +82,11 @@ hirobot assets list                 # 看已经有哪些
 "仿真"方式下，配置按下面三种之一运行：
 
 - `*_mujoco` 配置（`unitree_g1_mujoco`、`mondo_beni_mujoco`……）用它自己的仿真设置在 MuJoCo 里跑。
-  没有模型文件时，卡片上标**模型未安装**并写明怎么拿到文件，不能连接。hiApp 运行中下载好的模型马上就能用。
+  没有模型文件时，卡片上标**模型未安装**并写明怎么拿到文件，不能连接。hiUI 运行中下载好的模型马上就能用。
 - 其他配置的本体模型在本机时也在 MuJoCo 里跑，浮动基座固定住，像吊在架子上的机器人。
 - 没有模型的配置跑 hiRobot 的 toy 本体：只有关节，没有物理，相机显示"还没有画面"。
 
-仿真里 hiApp 一连上就获取控制，拖关节滑条就能让仿真机器人动。
+仿真里 hiUI 一连上就获取控制，拖关节滑条就能让仿真机器人动。
 
 ## 5. 会走路的机器人（可选）
 
@@ -104,7 +104,7 @@ pip install -e '.[camera,wbc]'
 MuJoCo 用 OpenGL 渲染相机。在没有显示器的电脑上（SSH 登录、服务器、机器人的机载电脑）让它用 EGL：
 
 ```bash
-MUJOCO_GL=egl hiapp --config unitree_g1_mujoco --no-browser
+MUJOCO_GL=egl hiui --config unitree_g1_mujoco --no-browser
 ```
 
 EGL 需要系统的 EGL 库（Debian 和 Ubuntu 上是 `libegl1`）。没有可用的 OpenGL 上下文时机器人照常运行，只是没有相机画面。
@@ -124,7 +124,7 @@ curl -s http://127.0.0.1:8600/api/session
 | 看到什么 | 怎么办 |
 |---|---|
 | `pip` 找不到 `hirobot>=0.0.15` | 先从 hiRobot 的仓库装它（第 2 步）。 |
-| `address already in use` | 8600 端口被别的程序占了：`hiapp --port 8601`。 |
+| `address already in use` | 8600 端口被别的程序占了：`hiui --port 8601`。 |
 | 卡片上标**模型未安装** | 运行卡片上写的命令，或 `hirobot assets fetch --all`（第 4 步）。 |
 | 服务器上相机格子一直是黑的 | 启动时加 `MUJOCO_GL=egl`（第 6 步）。 |
 | "camera view needs opencv-python" | `pip install -e '.[camera]'`。 |

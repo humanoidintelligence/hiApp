@@ -1,4 +1,4 @@
-"""``hiapp``: start the web app."""
+"""``hiui``: start the web app."""
 
 from __future__ import annotations
 
@@ -43,34 +43,41 @@ def loopback_url(host: str, port: int) -> str:
 
 
 def data_home() -> Path:
-    """hiApp's data folder: ``$HIAPP_HOME``, else ``~/.cache/hiapp``."""
-    env = os.environ.get("HIAPP_HOME")
-    return Path(env).expanduser() if env else Path.home() / ".cache" / "hiapp"
+    """hiUI's data folder: ``$HIUI_HOME``, else ``~/.cache/hiui``.
+
+    ``$HIAPP_HOME`` (the name before 0.0.7, when hiUI was called hiApp) is still read when
+    ``$HIUI_HOME`` is not set.
+    """
+    env = os.environ.get("HIUI_HOME") or os.environ.get("HIAPP_HOME")
+    return Path(env).expanduser() if env else Path.home() / ".cache" / "hiui"
 
 
-#: Where the accounts file was before 0.0.6; still used when the new default does not exist.
-OLD_USERS = Path("~/.hiapp/users.json")
+#: Where the accounts file was before 0.0.7, newest first; one of them is still used when
+#: the new default does not exist. hiUI was called hiApp before 0.0.7.
+OLD_USERS = (Path("~/.cache/hiapp/users.json"), Path("~/.hiapp/users.json"))
 
 
 def users_file(explicit: Optional[Path]) -> Tuple[Path, str]:
     """The accounts file to use, and a note to print (``""`` when there is none).
 
     ``--users`` wins. Otherwise ``data_home()/users.json``; when that does not exist yet but
-    the old ``~/.hiapp/users.json`` does, the old file is kept so its accounts still work.
+    an old one (:data:`OLD_USERS`) does, the old file is kept so its accounts still work.
     """
     if explicit is not None:
         return explicit, ""
     new = data_home() / "users.json"
-    old = OLD_USERS.expanduser()
-    if not new.exists() and old.is_file():
-        return old, (f"hiApp accounts: using the old file {old}; the default is now {new} "
-                     "(move it there, or pass --users)")
+    if not new.exists():
+        for candidate in OLD_USERS:
+            old = candidate.expanduser()
+            if old.is_file():
+                return old, (f"hiUI accounts: using the old file {old}; the default is now {new} "
+                             "(move it there, or pass --users)")
     return new, ""
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="hiapp", description="An app for hi-Series agentic robot software stacks."
+        prog="hiui", description="An app for hi-Series agentic robot software stacks."
     )
     parser.add_argument("--config", help="Connect to this robot config at start "
                         "(a built-in name such as unitree_g1_mujoco, or a file).")
@@ -86,14 +93,14 @@ def main(argv: Optional[List[str]] = None) -> int:
                         help="Require an account even on this machine only (use behind a tunnel). "
                         "Listening on any other address always requires one.")
     parser.add_argument("--users", type=Path, default=None,
-                        help="Accounts file (default: $HIAPP_HOME/users.json, "
-                        "$HIAPP_HOME defaulting to ~/.cache/hiapp).")
+                        help="Accounts file (default: $HIUI_HOME/users.json, "
+                        "$HIUI_HOME defaulting to ~/.cache/hiui).")
     # The Data page and its visualizer are not documented yet (unverified): hidden from --help.
-    # --data: a directory of recorded datasets, one per subdirectory (env HIAPP_DATA).
-    # --viz: a dataset visualizer build to run behind /viz (env HIAPP_VIZ).
-    parser.add_argument("--data", type=Path, default=os.environ.get("HIAPP_DATA") or None,
+    # --data: a directory of recorded datasets, one per subdirectory (env HIUI_DATA).
+    # --viz: a dataset visualizer build to run behind /viz (env HIUI_VIZ).
+    parser.add_argument("--data", type=Path, default=os.environ.get("HIUI_DATA") or None,
                         help=argparse.SUPPRESS)
-    parser.add_argument("--viz", type=Path, default=os.environ.get("HIAPP_VIZ") or None,
+    parser.add_argument("--viz", type=Path, default=os.environ.get("HIUI_VIZ") or None,
                         help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.data is not None and not args.data.expanduser().is_dir():
@@ -101,11 +108,11 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     import uvicorn
 
-    from hiapp.auth import UserStore
-    from hiapp.datasets import DataRoot
-    from hiapp.server import create_app
-    from hiapp.session import Session
-    from hiapp.viz import Visualizer
+    from hiui.auth import UserStore
+    from hiui.datasets import DataRoot
+    from hiui.server import create_app
+    from hiui.session import Session
+    from hiui.viz import Visualizer
 
     # Anyone who can open the page can move the robot: off this machine, ask for an account.
     users = None
@@ -121,8 +128,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                   if args.viz is not None else None)
     app = create_app(users=users, data=data, visualizer=visualizer)
     if args.config:
-        from hiapp import motion
-        from hiapp.server import _config_ref, _motion_index
+        from hiui import motion
+        from hiui.server import _config_ref, _motion_index
 
         s = Session(_config_ref(args.config), args.mode, name=args.config)
         s.motion = motion.active(args.config, _motion_index())
@@ -130,23 +137,23 @@ def main(argv: Optional[List[str]] = None) -> int:
         app.state.sessions["session"] = s
 
     url = f"http://{'127.0.0.1' if args.host in ALL_HOSTS else args.host}:{args.port}/"
-    print(f"hiApp: {url}")
+    print(f"hiUI: {url}")
     lan = lan_address() if args.host in ALL_HOSTS else None
     if lan:  # the address to open on a phone or another computer
-        print(f"hiApp on the network: http://{lan}:{args.port}/")
+        print(f"hiUI on the network: http://{lan}:{args.port}/")
     if users is not None:
-        print(f"hiApp accounts: {args.users}")
+        print(f"hiUI accounts: {args.users}")
         if not users.has_users:
-            print(f"hiApp setup code: {users.setup_code}  "
+            print(f"hiUI setup code: {users.setup_code}  "
                   "(no accounts yet: register the admin with this code)")
     if data is not None:
-        print(f"hiApp data: {data.root}")
+        print(f"hiUI data: {data.root}")
     try:
         if visualizer is not None:
             if visualizer.start():
-                print(f"hiApp visualizer: {url}viz/ (Node server on 127.0.0.1:{visualizer.port})")
+                print(f"hiUI visualizer: {url}viz/ (Node server on 127.0.0.1:{visualizer.port})")
             else:
-                print(f"hiApp visualizer not started: {visualizer.problem() or 'see the log'}")
+                print(f"hiUI visualizer not started: {visualizer.problem() or 'see the log'}")
         if not args.no_browser:
             webbrowser.open(url + (f"#{args.page}" if args.page else ""))
         uvicorn.run(app, host=args.host, port=args.port, log_level="warning")

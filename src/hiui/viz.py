@@ -1,14 +1,14 @@
 """The LeRobot dataset visualizer as a side service: a Node process behind ``/viz``.
 
 The build is huggingface/lerobot-dataset-visualizer with a small patch (base path ``/viz``,
-data from hiApp's ``/datasets``, no calls to huggingface.co): a directory with a
+data from hiUI's ``/datasets``, no calls to huggingface.co): a directory with a
 ``server.js``. :class:`Visualizer` runs that server on a free loopback port and stops it with
-hiApp; :func:`register` proxies ``/viz/*`` to it, so the page is same-origin with hiApp, sits
-behind hiApp's login and can be shown in an iframe.
+hiUI; :func:`register` proxies ``/viz/*`` to it, so the page is same-origin with hiUI, sits
+behind hiUI's login and can be shown in an iframe.
 
 The browser reads dataset files from ``/datasets`` itself, with its login cookie. The Node
-server's own requests for them carry a random per-process token (env ``HIAPP_TOKEN``, header
-``X-HiApp-Token``) that hiApp accepts only from loopback.
+server's own requests for them carry a random per-process token (env ``HIUI_TOKEN``, header
+``X-HiUI-Token``) that hiUI accepts only from loopback.
 """
 
 from __future__ import annotations
@@ -32,12 +32,12 @@ from starlette.concurrency import run_in_threadpool
 
 logger = logging.getLogger(__name__)
 
-#: Where hiApp serves the visualizer; the build's ``basePath``.
+#: Where hiUI serves the visualizer; the build's ``basePath``.
 PREFIX = "/viz"
 #: Headers that belong to one connection, not to the message (RFC 9110 7.6.1).
 HOP_BY_HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te",
               "trailer", "transfer-encoding", "upgrade"}
-#: Request headers not passed on: hiApp's session cookie stays with hiApp, and the length is
+#: Request headers not passed on: hiUI's session cookie stays with hiUI, and the length is
 #: set again for the body actually sent.
 DROP_REQUEST = HOP_BY_HOP | {"cookie", "content-length"}
 #: Bytes read from the upstream per chunk.
@@ -50,7 +50,7 @@ NOT_BUILT = """<!doctype html><meta charset="utf-8"><title>Visualizer not availa
 <h2>The dataset visualizer is not available</h2><p>{reason}</p></body>"""
 
 
-#: Node's entry point: exit when stdin (a pipe from hiApp) closes, then run the build's server.
+#: Node's entry point: exit when stdin (a pipe from hiUI) closes, then run the build's server.
 #: The server file is the first argument after the script.
 EXIT_WITH_PARENT = ("process.stdin.on('end',()=>process.exit(0));process.stdin.resume();"
                     "require(require('path').resolve(process.argv[1]));")
@@ -65,7 +65,7 @@ def free_port() -> int:
 class Visualizer:
     """The visualizer's Node server, started from a build directory (``server.js`` in it).
 
-    ``data_url`` is hiApp's ``/datasets`` as the Node server reaches it (on loopback).
+    ``data_url`` is hiUI's ``/datasets`` as the Node server reaches it (on loopback).
     """
 
     def __init__(self, build_dir, data_url: str, node: Optional[str] = None,
@@ -98,14 +98,14 @@ class Visualizer:
         """Start the server; True once it answers on its port (within ``wait`` seconds)."""
         why = self.problem()
         if why:
-            logger.warning("hiApp: visualizer not started: %s", why)
+            logger.warning("hiUI: visualizer not started: %s", why)
             return False
         self.port = self.port or free_port()
         env = {**os.environ, "PORT": str(self.port), "HOSTNAME": "127.0.0.1",
-               "DATASET_URL": self.data_url, "HIAPP_TOKEN": self.token,
+               "DATASET_URL": self.data_url, "HIUI_TOKEN": self.token,
                "NODE_ENV": "production", "NEXT_TELEMETRY_DISABLED": "1"}
-        # Its errors go to hiApp's own stderr (a pipe nobody reads would fill up and stall it).
-        # Its stdin is a pipe hiApp never writes to: when hiApp dies without stopping it (killed),
+        # Its errors go to hiUI's own stderr (a pipe nobody reads would fill up and stall it).
+        # Its stdin is a pipe hiUI never writes to: when hiUI dies without stopping it (killed),
         # the pipe closes and the server exits too.
         self.proc = subprocess.Popen([self.node, "-e", EXIT_WITH_PARENT, "server.js"],
                                      cwd=self.build_dir, env=env, stdin=subprocess.PIPE,
@@ -117,7 +117,7 @@ class Visualizer:
                     return True
             except OSError:
                 time.sleep(0.1)
-        logger.warning("hiApp: the visualizer did not come up on port %s", self.port)
+        logger.warning("hiUI: the visualizer did not come up on port %s", self.port)
         self.stop()  # not left half-started: /viz says it is not running
         return False
 
@@ -164,21 +164,21 @@ def register(app: FastAPI, viz) -> None:
 
     Streams the response and passes status, Range and the upstream's headers through. When
     there is no visualizer, every ``/viz`` path answers 503 with a page saying how to build one;
-    when there is, ``/viz/`` itself goes to hiApp's Data page.
+    when there is, ``/viz/`` itself goes to hiUI's Data page.
     """
 
     async def proxy(request: Request, path: str = ""):
         upstream = getattr(viz, "url", None)
         if not upstream:
             reason = (viz.problem() if viz is not None and hasattr(viz, "problem") else None) \
-                or ("hiApp was started without --viz." if viz is None
+                or ("hiUI was started without --viz." if viz is None
                     else "The visualizer's server is not running.")
             return HTMLResponse(NOT_BUILT.format(reason=reason), status_code=503)
         if request.url.path in (PREFIX, PREFIX + "/"):
             # Its home page searches the Hugging Face Hub and plays a video from there.
             return RedirectResponse("/#data", status_code=302)
         target = request.url.path + ("?" + request.url.query if request.url.query else "")
-        # The browser's Host goes on, so absolute URLs the visualizer builds point at hiApp.
+        # The browser's Host goes on, so absolute URLs the visualizer builds point at hiUI.
         headers = [(k, v) for k, v in request.headers.items() if k.lower() not in DROP_REQUEST]
         body = await request.body()
         try:

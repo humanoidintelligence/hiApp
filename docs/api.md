@@ -1,4 +1,4 @@
-# hiApp HTTP API
+# hiUI HTTP API
 
 English | [简体中文](./api.zh-CN.md)
 
@@ -25,7 +25,7 @@ an interactive OpenAPI page at `/api/docs` (FastAPI's Swagger UI).
   (`joint_pos`, `target`, ...) follow the order of `joints` in `GET /api/session`.
   A reading the robot does not have is `null`.
 - When accounts are on, every `/api/*` route except `GET /api/auth/me` and
-  `POST /api/auth/{login,register,logout}` needs the `hiapp_session` cookie from a login.
+  `POST /api/auth/{login,register,logout}` needs the `hiui_session` cookie from a login.
   Without it the answer is 401 `{"detail", "code": "login_required", "args": {}}`.
   `/api/auth/users*` answers 403 (`"code": "admin_only"`) to a non-admin.
 - Errors:
@@ -49,7 +49,7 @@ an interactive OpenAPI page at `/api/docs` (FastAPI's Swagger UI).
 |---|---|---|
 | `GET /api/auth/me` | | `{"required": false, "user": null}` with accounts off; else `{"required": true, "user": USER or null, "first": true when no account exists}` |
 | `POST /api/auth/register` | `{"name", "password", "setup_code"}` | `USER`. `setup_code` is needed for the first account only. |
-| `POST /api/auth/login` | `{"name", "password"}` | `USER`, and sets the `hiapp_session` cookie |
+| `POST /api/auth/login` | `{"name", "password"}` | `USER`, and sets the `hiui_session` cookie |
 | `POST /api/auth/logout` | | `{"ok": true}`, clears the cookie |
 | `GET /api/auth/users` | | `[USER, ...]` (admins) |
 | `POST /api/auth/users/{name}/approve` | | `USER` (admins) |
@@ -134,7 +134,7 @@ read-only (`view`) connection, `claim` and `reset` answer 403.
 
 | Route | Body | Answer | What it does |
 |---|---|---|---|
-| `POST /api/claim` | | `{"control": true}` | Take the command lease (named `hiapp`) and set the targets to the measured pose. |
+| `POST /api/claim` | | `{"control": true}` | Take the command lease (named `hiui`) and set the targets to the measured pose. |
 | `POST /api/release` | | `{"control": false}` | Hold, then give the lease back. |
 | `POST /api/targets` | `{"targets": {"joint": rad, ...}}` | `{"ok": true}` | Change the targets of the joints given; the others keep theirs. The control loop moves toward them at `max_speed` at most. Under a whole-body controller, only `direct_joints`. |
 | `POST /api/velocity` | `{"velocity": [vx, vy, wz]}` | `{"ok": true}` | Walk a `walking` robot (body frame, m/s, m/s, rad/s), clipped to `velocity_limits`. Lasts 0.3 s: repeat it while walking. All zeros stands the robot at once. |
@@ -146,7 +146,7 @@ read-only (`view`) connection, `claim` and `reset` answer 403.
 | `POST /api/skills/{name}` | `{"args": {...}}` | `{"result": ...}` | Run a robot skill and wait for it (120 s at most). |
 | `DELETE /api/skills` | | `{"ok": true}` | Stop the running skill. |
 
-Targets are position targets. hiApp sends them from its control loop, at the robot's
+Targets are position targets. hiUI sends them from its control loop, at the robot's
 `control_hz`, through the lease, hiRobot's arbiter and safety gate, then the driver.
 
 ## Readings
@@ -177,12 +177,12 @@ come first.
 
 With accounts on, the handshake needs the login cookie. The server checks it again every
 second and closes with code 4401 after a logout or when the account is removed. When the
-socket closes while it holds control of a real robot, hiApp releases control and the robot
+socket closes while it holds control of a real robot, hiUI releases control and the robot
 holds.
 
 ## Cameras
 
-Each stream needs OpenCV (`hiapp[camera]`; 501 without it) and is MJPEG
+Each stream needs OpenCV (`hiui[camera]`; 501 without it) and is MJPEG
 (`multipart/x-mixed-replace`), at most 640 px wide, about 15 frames a second.
 
 | Route | Answer |
@@ -220,7 +220,7 @@ curl -s -X DELETE $B/api/session                    # {"connected":false}
 To walk a robot from a script, see
 [`examples/walk_over_http.py`](../examples/walk_over_http.py): it connects Mondo Beni in
 MuJoCo, switches it to its walking controller (`POST /api/motion`), sends
-`POST /api/velocity` every 0.1 s, then stands it and disconnects. It needs `hiapp[wbc]` and
+`POST /api/velocity` every 0.1 s, then stands it and disconnects. It needs `hiui[wbc]` and
 the controller's files.
 
 With accounts on, log in first and send the cookie:

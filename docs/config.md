@@ -1,9 +1,9 @@
-# Configure hiApp
+# Configure hiUI
 
 English | [简体中文](./config.zh-CN.md)
 
-hiApp has no configuration file. Everything is a command-line flag of `hiapp` or an
-environment variable, listed here. `hiapp --help` prints the same flags.
+hiUI has no configuration file. Everything is a command-line flag of `hiui` or an
+environment variable, listed here. `hiui --help` prints the same flags.
 
 ## Contents
 
@@ -11,7 +11,7 @@ environment variable, listed here. `hiapp --help` prints the same flags.
 - [Environment variables](#environment-variables)
 - [Connection modes](#connection-modes)
 - [Accounts and login](#accounts-and-login)
-- [Open hiApp from a phone or another computer](#open-hiapp-from-a-phone-or-another-computer)
+- [Open hiUI from a phone or another computer](#open-hiui-from-a-phone-or-another-computer)
 - [Behind a tunnel or reverse proxy](#behind-a-tunnel-or-reverse-proxy)
 - [Settings kept in the browser](#settings-kept-in-the-browser)
 
@@ -26,33 +26,33 @@ environment variable, listed here. `hiapp --help` prints the same flags.
 | `--no-browser` | off | Do not open a browser at start. |
 | `--page NAME` | `overview` | Page the browser opens on: `overview`, `motion`, `info`, `cameras`, `joints`, `skills` or `log`. |
 | `--login` | off | Require an account even when listening on this computer only. Use it behind a tunnel or reverse proxy. |
-| `--users FILE` | `$HIAPP_HOME/users.json` | Accounts file. Used only when accounts are on. With `HIAPP_HOME` unset that is `~/.cache/hiapp/users.json`; an older hiApp kept it in `~/.hiapp/users.json`, which is still used (with a note at start) until the new file exists. |
+| `--users FILE` | `$HIUI_HOME/users.json` | Accounts file. Used only when accounts are on. With `HIUI_HOME` unset that is `~/.cache/hiui/users.json`; older versions (when hiUI was called hiApp) kept it in `~/.cache/hiapp/users.json` or `~/.hiapp/users.json`, which is still used (with a note at start) until the new file exists. |
 
-At start hiApp prints what it set up:
+At start hiUI prints what it set up:
 
 ```
-hiApp: http://127.0.0.1:8600/
-hiApp on the network: http://192.168.1.20:8600/     (with --host 0.0.0.0 or ::)
-hiApp accounts: <the --users file>                  (with accounts on)
-hiApp setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
+hiUI: http://127.0.0.1:8600/
+hiUI on the network: http://192.168.1.20:8600/     (with --host 0.0.0.0 or ::)
+hiUI accounts: <the --users file>                  (with accounts on)
+hiUI setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
 ```
 
 ## Environment variables
 
 | Variable | Read by | Meaning |
 |---|---|---|
-| `HIAPP_HOME` | hiApp | hiApp's data folder, `~/.cache/hiapp` by default. The accounts file is `users.json` in it unless `--users` is given. |
+| `HIUI_HOME` | hiUI | hiUI's data folder, `~/.cache/hiui` by default. The accounts file is `users.json` in it unless `--users` is given. The old name `HIAPP_HOME` is still read when `HIUI_HOME` is unset. |
 | `MUJOCO_GL` | MuJoCo | OpenGL backend for MuJoCo's camera rendering. Set `egl` (or `osmesa`) on a computer without a display. |
-| `NUMPY_MADVISE_HUGEPAGE` | numpy | `hiapp` sets it to `0` at start unless it is already set. That avoids control-loop stalls over 20 ms from huge-page compaction while recordings are saved. Set it to `1` to keep numpy's default. |
-| `PYTHONUNBUFFERED` | Python | Set to `1` when hiApp's output goes to a file or a pipe, so the addresses above show up at once. |
+| `NUMPY_MADVISE_HUGEPAGE` | numpy | `hiui` sets it to `0` at start unless it is already set. That avoids control-loop stalls over 20 ms from huge-page compaction while recordings are saved. Set it to `1` to keep numpy's default. |
+| `PYTHONUNBUFFERED` | Python | Set to `1` when hiUI's output goes to a file or a pipe, so the addresses above show up at once. |
 
 ## Connection modes
 
 The mode is picked in the connect dialog, or with `--mode` together with `--config`.
 
-| Mode | How hiApp builds the robot | What you can do |
+| Mode | How hiUI builds the robot | What you can do |
 |---|---|---|
-| `sim` | `make_robot(config)` | Everything. hiApp takes control at once and asks for no confirmations. |
+| `sim` | `make_robot(config)` | Everything. hiUI takes control at once and asks for no confirmations. |
 | `view` | `hirobot.sim.view.open_read_only(config)` | Watch only. The driver opens no command channel, and the control buttons are hidden. |
 | `control` | `make_robot(config, overrides=...)` | Command a real robot. Taking control, Reset, Zero and each skill ask for a confirmation first. |
 
@@ -68,12 +68,12 @@ work in `sim` only.
 
 ## Accounts and login
 
-Accounts are on when hiApp listens on any address other than `127.0.0.1`, `localhost` or
+Accounts are on when hiUI listens on any address other than `127.0.0.1`, `localhost` or
 `::1`, or when `--login` is given. Then every API call and the WebSocket need a logged-in
 account. The page itself and its static files do not, so the login page can show.
 
 - **First account.** The first account registered becomes the admin. Registering it needs
-  the setup code hiApp prints in the terminal. A new code is made at each start and is
+  the setup code hiUI prints in the terminal. A new code is made at each start and is
   printed only while there is no account.
 - **Later accounts** wait until an admin approves them on the Users page. An admin can
   approve and remove accounts, but cannot remove their own.
@@ -81,7 +81,7 @@ account. The page itself and its static files do not, so the login page can show
   regardless of case. A password has at least 8 characters.
 - **Failed logins.** After five wrong passwords for one name within 5 minutes, logins for
   that name answer 429 until the oldest of those failures is 5 minutes old.
-- **Login sessions.** A login sets the `hiapp_session` cookie (HttpOnly, SameSite=Strict;
+- **Login sessions.** A login sets the `hiui_session` cookie (HttpOnly, SameSite=Strict;
   Secure when the request came over HTTPS). It stays valid across restarts and expires
   after 30 days without use. Logging out, or an admin removing the account, closes the
   WebSocket at once.
@@ -91,15 +91,15 @@ account. The page itself and its static files do not, so the login page can show
 
 Anyone with an approved account can move the robot: there are no read-only accounts.
 
-## Open hiApp from a phone or another computer
+## Open hiUI from a phone or another computer
 
 Nothing is installed on the phone. Listen on every interface and open the "on the network"
 address on the phone:
 
 ```bash
-hiapp --host 0.0.0.0 --config unitree_g1_mujoco
-# hiApp on the network: http://192.168.1.20:8600/   <- open this on the phone
-# hiApp setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
+hiui --host 0.0.0.0 --config unitree_g1_mujoco
+# hiUI on the network: http://192.168.1.20:8600/   <- open this on the phone
+# hiUI setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
 ```
 
 - The address printed is the one on the computer's default route. On a computer with
@@ -113,12 +113,12 @@ hiapp --host 0.0.0.0 --config unitree_g1_mujoco
 
 ## Behind a tunnel or reverse proxy
 
-A tunnel (for example a Cloudflare tunnel) or a reverse proxy reaches hiApp on
-`127.0.0.1`, so hiApp cannot tell the request came from outside. Always add `--login`:
+A tunnel (for example a Cloudflare tunnel) or a reverse proxy reaches hiUI on
+`127.0.0.1`, so hiUI cannot tell the request came from outside. Always add `--login`:
 
 ```bash
 # terminal 1: listen on this machine only, and require accounts
-hiapp --login --config unitree_g1_mujoco --no-browser
+hiui --login --config unitree_g1_mujoco --no-browser
 # terminal 2: prints https://<random-name>.trycloudflare.com
 cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8600
 ```

@@ -6,8 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from hiapp.auth import UserStore
-from hiapp.server import create_app
+from hiui.auth import UserStore
+from hiui.server import create_app
 
 PW = "correct horse"
 

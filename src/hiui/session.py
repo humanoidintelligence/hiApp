@@ -18,7 +18,7 @@ from typing import Any, Callable, Deque, Dict, List, Mapping, Optional, Tuple
 
 import numpy as np
 
-from hiapp import monitor
+from hiui import monitor
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +29,7 @@ MODES = ("sim", "view", "control")
 MAX_SPEED = 0.5
 
 #: Name the web lease shows in the robot's audit.
-LEASE_NAME = "hiapp"
+LEASE_NAME = "hiui"
 
 #: Walk limits ``[vx, vy, wz]`` (m/s, m/s, rad/s) for a robot that does not report its own
 #: (``robot.base_velocity_limits``). Conservative for the G1 under hiWBC's controllers.
@@ -191,7 +191,7 @@ class Session:
         self.config = config
         #: The picker's name of the config (``config`` may be the file a plugin name maps to).
         self.name = name or config
-        #: The motion control this session runs (:func:`hiapp.motion.active`); the server sets it.
+        #: The motion control this session runs (:func:`hiui.motion.active`); the server sets it.
         self.motion: Optional[str] = None
         self.mode = mode
         self.max_speed = float(max_speed)
@@ -301,11 +301,11 @@ class Session:
         self._joint_vel_at = 0.0                        # monotonic when it arrived
 
     def _find_walk_part(self) -> Optional[Tuple[str, Any, List[Tuple[str, List[int]]]]]:
-        """``(part, layer view, joint parts)`` of an assembly hiApp can walk, else ``None``.
+        """``(part, layer view, joint parts)`` of an assembly hiUI can walk, else ``None``.
 
         Walkable: exactly one top-level part carries a ``wbc`` layer that takes
         ``BASE_VELOCITY``, and every other top-level part takes ``POSITION``. Anything
-        else (nested layers, a part hiApp cannot command) stays read-only.
+        else (nested layers, a part hiUI cannot command) stays read-only.
         """
         from hirobot import ControlMode
 
@@ -359,7 +359,7 @@ class Session:
         Every robot call but ``estop`` runs on that one thread: a simulator's
         renderer belongs to the thread that created it.
         """
-        self._thread = threading.Thread(target=self._run, name="hiapp-session", daemon=True)
+        self._thread = threading.Thread(target=self._run, name="hiui-session", daemon=True)
         self._thread.start()
         if not self._started.wait(timeout=60.0):
             raise TimeoutError(f"{self.config} did not connect within 60 s")
@@ -370,7 +370,7 @@ class Session:
             self.claim()
 
     def _connect_or_fall_back(self) -> None:
-        """Connect; a MuJoCo world hiApp turned on itself that fails to start (a model
+        """Connect; a MuJoCo world hiUI turned on itself that fails to start (a model
         missing joints the config names) is replaced by the toy body, on this thread."""
         if not self._fallback:
             self.robot.connect()
@@ -748,7 +748,7 @@ class Session:
         """Let a simulated robot's time pass one period under its last command.
 
         ``robot.idle_step()`` (hiRobot 0.0.9): not a command, so it skips the arbiter and
-        works whoever holds the robot (hiApp, or a layer skill such as ``dance``); no safety
+        works whoever holds the robot (hiUI, or a layer skill such as ``dance``); no safety
         check, no audit entry. With an older hiRobot the simulated world waits until the
         next walk command.
         """
@@ -957,7 +957,7 @@ def sim_plan(config: str) -> Tuple[str, Optional[Dict[str, Any]], str]:
     ``backend`` is ``"preset"`` for a config with its own ``sim:`` section (the
     ``*_mujoco`` configs: MuJoCo with the config's tuning), ``"mujoco"`` when every body
     has a model MuJoCo can load (an MJCF, or a URDF whose meshes need no
-    ``package_roots``; hiApp turns the simulation on, floating bases welded in place
+    ``package_roots``; hiUI turns the simulation on, floating bases welded in place
     like the presets' "hung on a gantry", since hiRobot's default floor is drawn only),
     or ``"toy"`` (hiRobot's kinematic stand-in) with the reason.
     """

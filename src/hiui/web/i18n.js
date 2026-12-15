@@ -1,4 +1,4 @@
-// hiApp UI language and theme. A classic script loaded in <head> before the style sheet, so
+// hiUI UI language and theme. A classic script loaded in <head> before the style sheet, so
 // <html lang> and data-theme are set before the first paint.
 //
 // Tables: one entry per line, `"key": "value",` (tests parse this file with a regex).
@@ -367,7 +367,7 @@ window.I18N = {
     "data.viewer": "数据集查看器",
     "data.cant_read": "读不了 meta/info.json",
     "data.none": "数据目录里还没有录好的数据集。",
-    "data.no_root": "没有数据目录。启动时加 --data 目录（或设环境变量 HIAPP_DATA）。",
+    "data.no_root": "没有数据目录。启动时加 --data 目录（或设环境变量 HIUI_DATA）。",
     "data.no_viz": "查看器没有启动。",
     "data.pick": "在上面的列表里选一个数据集。",
     "qc.pass": "通过",
@@ -767,7 +767,7 @@ window.I18N = {
     "data.viewer": "Dataset viewer",
     "data.cant_read": "meta/info.json is unreadable",
     "data.none": "No recorded datasets in the data directory yet.",
-    "data.no_root": "No data directory. Start hiapp with --data DIR (or set HIAPP_DATA).",
+    "data.no_root": "No data directory. Start hiui with --data DIR (or set HIUI_DATA).",
     "data.no_viz": "The viewer is not running.",
     "data.pick": "Pick a dataset in the list above.",
     "qc.pass": "PASS",
@@ -802,7 +802,7 @@ window.I18N = {
 };
 
 (function () {
-  const LANG_KEY = "hiapp.lang", THEME_KEY = "hiapp.theme";
+  const LANG_KEY = "hiui.lang", THEME_KEY = "hiui.theme";
   const THEME_COLOR = { dark: "#171b21", light: "#ffffff" };
   const stored = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
@@ -852,12 +852,12 @@ window.I18N = {
   window.setLang = function (l) {
     if (l !== "zh" && l !== "en") return;
     lang = l; store(LANG_KEY, l); applyLang();
-    window.dispatchEvent(new CustomEvent("hiapp:lang", { detail: l }));
+    window.dispatchEvent(new CustomEvent("hiui:lang", { detail: l }));
   };
   window.setTheme = function (th) {
     if (th !== "light" && th !== "dark") return;
     theme = th; store(THEME_KEY, th); applyTheme();
-    window.dispatchEvent(new CustomEvent("hiapp:theme", { detail: th }));
+    window.dispatchEvent(new CustomEvent("hiui:theme", { detail: th }));
   };
 
   // No theme chosen yet: follow the system setting as it changes.
@@ -865,7 +865,7 @@ window.I18N = {
     const follow = (e) => {
       if (stored(THEME_KEY)) return;
       theme = e.matches ? "dark" : "light"; applyTheme();
-      window.dispatchEvent(new CustomEvent("hiapp:theme", { detail: theme }));
+      window.dispatchEvent(new CustomEvent("hiui:theme", { detail: theme }));
     };
     if (darkQuery.addEventListener) darkQuery.addEventListener("change", follow);
     else if (darkQuery.addListener) darkQuery.addListener(follow);

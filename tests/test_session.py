@@ -2,7 +2,7 @@
 
 import pytest
 
-from hiapp.session import loop_period
+from hiui.session import loop_period
 
 
 def test_loop_rate_is_the_mean_period_inverted():

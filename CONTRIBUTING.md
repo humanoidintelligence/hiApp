@@ -1,19 +1,19 @@
-# Contributing to hiApp
+# Contributing to hiUI
 
-hiApp is the browser app of the hi stack: a FastAPI server that drives one
+hiUI is the browser app of the hi stack: a FastAPI server that drives one
 hiRobot `Robot` session, and a plain HTML / CSS / JS front end. This page says
 how to set up, what a change has to respect, and how to send it.
 
 ## Set up
 
 ```bash
-git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
+git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
 # hiRobot is not on PyPI yet: install it from its repository first
 pip install "hirobot[sim,camera] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.15"
 pip install -e '.[camera,dev]'
 python -m pytest                 # run from the repo root; uses hiRobot's toy and MuJoCo robots
 ruff check .                     # what CI enforces (rules in pyproject.toml)
-hiapp --config unitree_g1_mujoco # try the app in a browser
+hiui --config unitree_g1_mujoco # try the app in a browser
 ```
 
 The tests need no real robot. CI (`.github/workflows/ci.yml`) runs ruff and the
@@ -32,14 +32,14 @@ lower bound was tested with.
   `Session.run_on_loop`.
 - **Joints travel by name** in the API (`{"left_elbow": 0.3}`), never by index.
 - **Localhost by default.** Listening on any other host, or `--login`, requires
-  a logged-in account (`src/hiapp/auth.py`). Don't add an endpoint under
+  a logged-in account (`src/hiui/auth.py`). Don't add an endpoint under
   `/api/` that skips the login check unless it has to work before login.
-- The front end has no build step: plain ES modules in `src/hiapp/web/`, shipped
+- The front end has no build step: plain ES modules in `src/hiui/web/`, shipped
   in the wheel. Don't add Node tooling.
 
 ## Working on real robots
 
-hiApp moves real robots: the control switch, the joint sliders and skills send
+hiUI moves real robots: the control switch, the joint sliders and skills send
 commands to the hardware. Try every change in simulation first. On hardware,
 start read-only (`--mode view`), then with the robot hung on a gantry at low
 gains, an e-stop within reach and nobody inside its reach. A pull request that
@@ -62,11 +62,11 @@ pull request.
 ## Reporting problems
 
 Open a GitHub issue with the robot config (`--config`), the connection mode
-(simulation, read-only or control), the browser and device, the hiApp and
+(simulation, read-only or control), the browser and device, the hiUI and
 hiRobot versions, and the server log. For a hardware problem, say what the
 robot did.
 
 ## License
 
-hiApp is licensed under [Apache-2.0](LICENSE). By contributing you agree that
+hiUI is licensed under [Apache-2.0](LICENSE). By contributing you agree that
 your contribution is licensed under the same terms.

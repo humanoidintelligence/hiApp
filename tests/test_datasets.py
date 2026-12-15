@@ -6,10 +6,10 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from hiapp.auth import UserStore
-from hiapp.cli import loopback_url
-from hiapp.datasets import DataRoot
-from hiapp.server import create_app
+from hiui.auth import UserStore
+from hiui.cli import loopback_url
+from hiui.datasets import DataRoot
+from hiui.server import create_app
 
 PW = "correct horse"
 NAME = "20260101-000000_wave_0000"
@@ -143,33 +143,33 @@ def test_token_accepted_from_loopback(root, tmp_path, addr):
     viz = SimpleNamespace(token=TOKEN, url=None)
     with _client(root, viz, UserStore(tmp_path / "u.json"), client=(addr, 5000)) as c:
         assert c.get(FILE).status_code == 401
-        assert c.get(FILE, headers={"X-HiApp-Token": TOKEN}).status_code == 200
-        assert c.get(FILE, headers={"X-HiApp-Token": "wrong"}).status_code == 401
+        assert c.get(FILE, headers={"X-HiUI-Token": TOKEN}).status_code == 200
+        assert c.get(FILE, headers={"X-HiUI-Token": "wrong"}).status_code == 401
         # The token opens dataset files only.
-        assert c.get("/api/datasets", headers={"X-HiApp-Token": TOKEN}).status_code == 401
-        assert c.get("/api/configs", headers={"X-HiApp-Token": TOKEN}).status_code == 401
+        assert c.get("/api/datasets", headers={"X-HiUI-Token": TOKEN}).status_code == 401
+        assert c.get("/api/configs", headers={"X-HiUI-Token": TOKEN}).status_code == 401
 
 
 def test_token_accepted_from_the_servers_own_address(root, tmp_path):
-    # --host 192.168.1.20: the visualizer's server reaches hiApp on that address.
+    # --host 192.168.1.20: the visualizer's server reaches hiUI on that address.
     viz = SimpleNamespace(token=TOKEN, url=None)
     with _client(root, viz, UserStore(tmp_path / "u.json"), base_url="http://192.168.1.20:8600",
                  client=("192.168.1.20", 5000)) as c:
-        assert c.get(FILE, headers={"X-HiApp-Token": TOKEN}).status_code == 200
-        assert c.get(FILE, headers={"X-HiApp-Token": "wrong"}).status_code == 401
+        assert c.get(FILE, headers={"X-HiUI-Token": TOKEN}).status_code == 200
+        assert c.get(FILE, headers={"X-HiUI-Token": "wrong"}).status_code == 401
 
 
 def test_token_refused_from_another_address(root, tmp_path):
     viz = SimpleNamespace(token=TOKEN, url=None)
     with _client(root, viz, UserStore(tmp_path / "u.json"), base_url="http://192.168.1.20:8600",
                  client=("192.168.1.77", 5000)) as c:
-        assert c.get(FILE, headers={"X-HiApp-Token": TOKEN}).status_code == 401
+        assert c.get(FILE, headers={"X-HiUI-Token": TOKEN}).status_code == 401
 
 
 def test_token_refused_without_a_visualizer(root, tmp_path):
     with _client(root, None, UserStore(tmp_path / "u.json"), client=("127.0.0.1", 5000)) as c:
-        assert c.get(FILE, headers={"X-HiApp-Token": TOKEN}).status_code == 401
-        assert c.get(FILE, headers={"X-HiApp-Token": ""}).status_code == 401
+        assert c.get(FILE, headers={"X-HiUI-Token": TOKEN}).status_code == 401
+        assert c.get(FILE, headers={"X-HiUI-Token": ""}).status_code == 401
 
 
 def test_viz_not_configured_message(client):
@@ -179,7 +179,7 @@ def test_viz_not_configured_message(client):
 
 
 def test_viz_build_dir_without_server(root, tmp_path):
-    from hiapp.viz import Visualizer
+    from hiui.viz import Visualizer
     viz = Visualizer(tmp_path / "nobuild", "http://127.0.0.1:1/datasets")
     with _client(root, viz) as c:
         r = c.get("/viz")

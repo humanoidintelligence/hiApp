@@ -1,6 +1,6 @@
 """The robot's 3D model for the web view: its model file's visual geoms, meshes and body poses.
 
-hiApp loads the body's model file (the ``model:`` of the robot config's one body, an MJCF
+hiUI loads the body's model file (the ``model:`` of the robot config's one body, an MJCF
 or a URDF, which MuJoCo compiles either way) into a MuJoCo model of its own, used only for
 forward kinematics (``mj_kinematics``). It never touches the robot or its simulator: the
 joint positions come from the session's latest observation, matched by name the way
@@ -11,7 +11,7 @@ its ``<visual>`` shapes kept. Joints the model lacks are skipped; joints with no
 keep the model's default position. A free joint takes the observed base orientation and
 position.
 
-A config with several bodies (two arms) has no one model file: hiApp composes them the way
+A config with several bodies (two arms) has no one model file: hiUI composes them the way
 the simulation world does (:func:`hirobot.sim.world_spec.world_spec`: each body at its
 placement, its names prefixed ``left/``), without the simulation's floor or light. Its
 joints match the robot's prefixed names. With more than one free joint the observation's

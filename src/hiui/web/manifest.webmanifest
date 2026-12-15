@@ -1,6 +1,6 @@
 {
-  "name": "hiApp",
-  "short_name": "hiApp",
+  "name": "hiUI",
+  "short_name": "hiUI",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0f1216",

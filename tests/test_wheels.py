@@ -10,8 +10,8 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from hiapp.server import create_app
-from hiapp.session import JOINT_VELOCITY_LIMIT, VELOCITY_TIMEOUT, Session, _extra, velocity_driven
+from hiui.server import create_app
+from hiui.session import JOINT_VELOCITY_LIMIT, VELOCITY_TIMEOUT, Session, _extra, velocity_driven
 
 
 def _wheel_config(tmp_path):

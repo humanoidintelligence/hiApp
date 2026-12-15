@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-WEB = Path(__file__).resolve().parents[1] / "src" / "hiapp" / "web"
+WEB = Path(__file__).resolve().parents[1] / "src" / "hiui" / "web"
 CJK = re.compile("[一-鿿　-〿＀-￯]")
 ENTRY = re.compile(r'^\s*"([^"]+)":\s*"((?:[^"\\]|\\.)*)",\s*$')
 PLACEHOLDER = re.compile(r"\{(\w+)\}")

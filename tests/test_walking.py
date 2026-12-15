@@ -12,8 +12,8 @@ from fastapi.testclient import TestClient
 
 pytest.importorskip("hiwbc")
 
-from hiapp.server import create_app  # noqa: E402
-from hiapp.session import VELOCITY_LIMITS, Session  # noqa: E402
+from hiui.server import create_app  # noqa: E402
+from hiui.session import VELOCITY_LIMITS, Session  # noqa: E402
 
 
 def _wbc_config(tmp_path, direct=()):
@@ -187,7 +187,7 @@ def test_estop_drops_the_walk(wbc):
 
 
 def test_velocity_limits_from_the_robot():
-    from hiapp.session import _velocity_limits
+    from hiui.session import _velocity_limits
 
     lim = _velocity_limits([(-0.3, 0.8), (-0.5, 0.5), (-1.0, 1.0)])
     assert lim.tolist() == [[-0.3, 0.8], [-0.5, 0.5], [-1.0, 1.0]]
@@ -205,7 +205,7 @@ def test_velocity_limits_from_the_robot():
 
 
 def test_one_sided_and_zero_axes_clip_the_walk_command():
-    from hiapp.session import _clip_velocity, _velocity_limits
+    from hiui.session import _clip_velocity, _velocity_limits
 
     lim = _velocity_limits([[0.0, 0.8], [0.0, 0.0], [-0.5, 0.5]])
     v = _clip_velocity(np.array([-0.4, 0.3, 0.9]), lim)
@@ -213,7 +213,7 @@ def test_one_sided_and_zero_axes_clip_the_walk_command():
 
 
 def test_a_range_without_zero_lifts_slow_commands_and_keeps_stand():
-    from hiapp.session import _clip_velocity, _velocity_limits
+    from hiui.session import _clip_velocity, _velocity_limits
 
     lim = _velocity_limits([[0.4, 0.8], [0.0, 0.0], [-0.5, -0.1]])
     assert _clip_velocity(np.array([0.2, 0.0, -0.05]), lim).tolist() == [0.4, 0.0, -0.1]
@@ -224,7 +224,7 @@ def test_a_range_without_zero_lifts_slow_commands_and_keeps_stand():
 
 
 def test_configs_tag_wbc_layers(tmp_path):
-    from hiapp.server import _layer_types
+    from hiui.server import _layer_types
 
     assert _layer_types(_wbc_config(tmp_path)) == ["wbc"]
     assert _layer_types("unitree_g1") == []
@@ -233,7 +233,7 @@ def test_configs_tag_wbc_layers(tmp_path):
 def test_hiwbc_configs_are_listed():
     """hiWBC's shipped configs are in the picker under their base config's ``motion``
     (found through hiRobot's list or hiWBC's ``robot_configs()``)."""
-    from hiapp.server import _config_ref, _plugin_configs, _robot_configs
+    from hiui.server import _config_ref, _plugin_configs, _robot_configs
 
     plugin = _plugin_configs()
     if not plugin:
@@ -339,7 +339,7 @@ def test_a_part_with_a_wbc_layer_walks(cell):
 
 
 def test_a_deeper_wbc_layer_stays_read_only(tmp_path):
-    from hiapp.session import Session as S
+    from hiui.session import Session as S
     from hirobot import make_robot
 
     cfg = _cell_config(tmp_path, layer_part="g1/body")

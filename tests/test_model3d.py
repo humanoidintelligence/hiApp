@@ -9,9 +9,9 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from hiapp import model3d
-from hiapp.server import create_app
-from hiapp.session import _rpy
+from hiui import model3d
+from hiui.server import create_app
+from hiui.session import _rpy
 
 mujoco = pytest.importorskip("mujoco")
 
@@ -194,7 +194,7 @@ def test_unavailable_json_says_why_without_paths(tmp_path):
     # Long texts are cut; words with a slash that are not paths stay.
     assert len(model3d.safe_detail("x" * 1000)) == model3d.DETAIL_MAX
     assert model3d.safe_detail("['left/body', 'right/body'] 1/2") == "['left/body', 'right/body'] 1/2"
-    assert model3d.safe_detail(f"see {home}/.hiapp/a.yaml and ~/b/c.xml") == "see a.yaml and c.xml"
+    assert model3d.safe_detail(f"see {home}/.hiui/a.yaml and ~/b/c.xml") == "see a.yaml and c.xml"
 
 
 def test_unavailable_logged_once_per_session(caplog):
@@ -203,7 +203,7 @@ def test_unavailable_logged_once_per_session(caplog):
 
     cache = model3d.Cache(build=lambda c, j: model3d.Unavailable("load_failed", "/x/y/z.stl"))
     s = S()
-    with caplog.at_level("WARNING", logger="hiapp.model3d"):
+    with caplog.at_level("WARNING", logger="hiui.model3d"):
         cache.get(s), cache.get(s), cache.get(s)
     lines = [r.getMessage() for r in caplog.records]
     assert len(lines) == 1 and "load_failed" in lines[0] and "/x/y/z.stl" in lines[0]
@@ -267,7 +267,7 @@ def test_api_on_toy_session(client):
 
 
 def test_auth_guards_model_routes(tmp_path):
-    from hiapp.auth import UserStore
+    from hiui.auth import UserStore
 
     with TestClient(create_app(users=UserStore(tmp_path / "users.json"))) as c:
         for path in ("/api/model", "/api/model/pose", "/api/model/mesh/0"):

@@ -22,7 +22,7 @@ ORG = "local"
 #: The one revision the data root is served at.
 REVISION = "main"
 #: Header the visualizer's Node server sends with its own requests for dataset files.
-TOKEN_HEADER = "x-hiapp-token"
+TOKEN_HEADER = "x-hiui-token"
 #: Verdicts in ``meta/qc.jsonl`` (``hirobot.record.VERDICTS``).
 VERDICTS = ("PASS", "FAIL", "UNREVIEWED")
 
@@ -128,7 +128,7 @@ def summary(ds: Path) -> Dict[str, Any]:
 
 
 class DataRoot:
-    """The directory whose children are the datasets hiApp shows."""
+    """The directory whose children are the datasets hiUI shows."""
 
     def __init__(self, root) -> None:
         self.root = Path(root).expanduser().resolve()
@@ -182,7 +182,7 @@ def is_loopback(host: Optional[str]) -> bool:
 def from_this_machine(request: Request) -> bool:
     """True when the request comes from loopback or from the address the server is bound to.
 
-    With ``--host <one address>`` hiApp does not listen on loopback, so the visualizer's server
+    With ``--host <one address>`` hiUI does not listen on loopback, so the visualizer's server
     reaches it on that address, and its requests come from there. A TCP source address on one
     of this host's own interfaces cannot be faked from another machine.
     """
@@ -216,7 +216,7 @@ def register(app: FastAPI, data: Optional[DataRoot], viz_ready) -> None:
                    methods=["GET", "HEAD"], include_in_schema=False)
     def dataset_file(org: str, name: str, revision: str, path: str):
         if data is None:
-            raise HTTPException(404, "no data directory (start hiapp with --data DIR)")
+            raise HTTPException(404, "no data directory (start hiui with --data DIR)")
         found = data.file(name, path) if org == ORG and revision == REVISION else None
         if found is None:
             raise HTTPException(404, "no such file")

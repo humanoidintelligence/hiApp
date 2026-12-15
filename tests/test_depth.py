@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from hiapp import depth
-from hiapp.server import create_app
+from hiui import depth
+from hiui.server import create_app
 
 cv2 = pytest.importorskip("cv2")
 
@@ -50,7 +50,7 @@ def _client(depths):
     """The toy G1 whose observations carry ``depths()`` (camera name -> HxW metres)."""
     from hirobot import make_robot
 
-    from hiapp.session import Session
+    from hiui.session import Session
 
     def factory(config, mode, overrides):
         robot = make_robot(config)

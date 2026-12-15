@@ -1,20 +1,20 @@
-# hiApp docs site: Just the Docs on Jekyll, built from docs/ only.
+# hiUI docs site: Just the Docs on Jekyll, built from docs/ only.
 # The site's own files (this config, the plugin, includes, styles, Gemfile) live here in
 # .github/docs-site/, so docs/ holds only the pages. Build and preview with build.sh here.
-title: hiApp
+title: hiUI
 description: An app for hi-Series agentic robot software stacks
-# Served at https://<owner>.github.io/hiApp/. The Pages workflow passes the real base path.
-baseurl: /hiApp
+# Served at https://<owner>.github.io/hiUI/. The Pages workflow passes the real base path.
+baseurl: /hiUI
 url: https://humanoidintelligence.github.io
 theme: just-the-docs
 
 # Links that leave docs/ (README, CHANGELOG, examples/, src/) go to this repo on GitHub
 # (_plugins/hi_docs.rb). The workflow overrides it with HI_DOCS_REPO_URL, the repo it runs in.
-repo_url: https://github.com/humanoidintelligence/hiApp
+repo_url: https://github.com/humanoidintelligence/hiUI
 repo_branch: main
 
 aux_links:
-  GitHub: https://github.com/humanoidintelligence/hiApp
+  GitHub: https://github.com/humanoidintelligence/hiUI
 aux_links_new_tab: true
 
 search_enabled: true
@@ -95,23 +95,23 @@ hi_i18n:
     html_lang: en-US
     home: /
     description: An app for hi-Series agentic robot software stacks
-    search: Search hiApp
+    search: Search hiUI
     no_results: No results found
     toc: Table of contents
     skip: Skip to main content
     back_to_top: Back to top
-    footer: "hiApp, the Humanoid Intelligence Team. These pages are built from the repository's docs/ folder."
+    footer: "hiUI, the Humanoid Intelligence Team. These pages are built from the repository's docs/ folder."
     theme_credit: 'This site uses <a href="https://github.com/just-the-docs/just-the-docs">Just the Docs</a>, a documentation theme for Jekyll.'
   zh-CN:
     html_lang: zh-CN
     home: /zh-CN/
     description: hi 系列智能体机器人软件栈的应用
-    search: 搜索 hiApp
+    search: 搜索 hiUI
     no_results: 没有找到结果
     toc: 目录
     skip: 跳到正文
     back_to_top: 回到顶部
-    footer: "hiApp，Humanoid Intelligence 团队。本站由仓库的 docs/ 目录生成。"
+    footer: "hiUI，Humanoid Intelligence 团队。本站由仓库的 docs/ 目录生成。"
     theme_credit: '本站使用 Jekyll 文档主题 <a href="https://github.com/just-the-docs/just-the-docs">Just the Docs</a>。'
 
 # Only the docs pages are published; images come from the repo's assets/ (see hi_docs.rb).

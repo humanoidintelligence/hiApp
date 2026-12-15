@@ -3,7 +3,7 @@
 # and Gemfile are in this folder, so docs/ holds only the pages.
 #
 #   .github/docs-site/build.sh            build into .github/docs-site/_site
-#   .github/docs-site/build.sh serve      preview at http://127.0.0.1:4000/hiApp/
+#   .github/docs-site/build.sh serve      preview at http://127.0.0.1:4000/hiUI/
 #   .github/docs-site/check_links.sh      after a build: every internal link and #anchor
 #
 # Extra arguments go to jekyll (e.g. --baseurl ""). First time: (cd .github/docs-site && bundle install).

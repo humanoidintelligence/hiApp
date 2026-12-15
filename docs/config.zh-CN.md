@@ -1,8 +1,8 @@
-# 配置 hiApp
+# 配置 hiUI
 
 [English](./config.md) | 简体中文
 
-hiApp 没有配置文件，所有设置都是 `hiapp` 的命令行参数或环境变量，全部列在这里。`hiapp --help` 打印同样的参数。
+hiUI 没有配置文件，所有设置都是 `hiui` 的命令行参数或环境变量，全部列在这里。`hiui --help` 打印同样的参数。
 
 ## 目录
 
@@ -25,31 +25,31 @@ hiApp 没有配置文件，所有设置都是 `hiapp` 的命令行参数或环�
 | `--no-browser` | 关 | 启动时不打开浏览器。 |
 | `--page NAME` | `overview` | 浏览器打开的页面：`overview`、`motion`、`info`、`cameras`、`joints`、`skills` 或 `log`。 |
 | `--login` | 关 | 只听本机时也要账号。经过隧道或反向代理时用。 |
-| `--users FILE` | `$HIAPP_HOME/users.json` | 账号文件，只在开了账号时用。没设 `HIAPP_HOME` 时是 `~/.cache/hiapp/users.json`。旧版 hiApp 放在 `~/.hiapp/users.json`；新文件还没有时继续用旧文件，启动时提示一句。 |
+| `--users FILE` | `$HIUI_HOME/users.json` | 账号文件，只在开了账号时用。没设 `HIUI_HOME` 时是 `~/.cache/hiui/users.json`。旧版（hiUI 那时叫 hiApp）放在 `~/.cache/hiapp/users.json` 或 `~/.hiapp/users.json`；新文件还没有时继续用旧文件，启动时提示一句。 |
 
-启动时 hiApp 打印它准备好的东西：
+启动时 hiUI 打印它准备好的东西：
 
 ```
-hiApp: http://127.0.0.1:8600/
-hiApp on the network: http://192.168.1.20:8600/     （--host 0.0.0.0 或 :: 时）
-hiApp accounts: <--users 指定的文件>                 （开了账号时）
-hiApp setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
+hiUI: http://127.0.0.1:8600/
+hiUI on the network: http://192.168.1.20:8600/     （--host 0.0.0.0 或 :: 时）
+hiUI accounts: <--users 指定的文件>                 （开了账号时）
+hiUI setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
 ```
 
 ## 环境变量
 
 | 变量 | 谁读 | 作用 |
 |---|---|---|
-| `HIAPP_HOME` | hiApp | hiApp 的数据目录，默认 `~/.cache/hiapp`。没给 `--users` 时，账号文件是其中的 `users.json`。 |
+| `HIUI_HOME` | hiUI | hiUI 的数据目录，默认 `~/.cache/hiui`。没给 `--users` 时，账号文件是其中的 `users.json`。没设 `HIUI_HOME` 时仍读旧名 `HIAPP_HOME`。 |
 | `MUJOCO_GL` | MuJoCo | MuJoCo 渲染相机用的 OpenGL 后端。没有显示器的电脑上设成 `egl`（或 `osmesa`）。 |
-| `NUMPY_MADVISE_HUGEPAGE` | numpy | 没设时 `hiapp` 启动时设成 `0`，避免保存录制时大页内存整理让控制循环卡顿超过 20 ms。设成 `1` 保留 numpy 的默认行为。 |
-| `PYTHONUNBUFFERED` | Python | hiApp 的输出写到文件或管道时设成 `1`，上面的地址才会马上出现。 |
+| `NUMPY_MADVISE_HUGEPAGE` | numpy | 没设时 `hiui` 启动时设成 `0`，避免保存录制时大页内存整理让控制循环卡顿超过 20 ms。设成 `1` 保留 numpy 的默认行为。 |
+| `PYTHONUNBUFFERED` | Python | hiUI 的输出写到文件或管道时设成 `1`，上面的地址才会马上出现。 |
 
 ## 连接方式
 
 在连接对话框里选，或者用 `--mode` 配合 `--config`。
 
-| 方式 | hiApp 怎么建机器人 | 能做什么 |
+| 方式 | hiUI 怎么建机器人 | 能做什么 |
 |---|---|---|
 | `sim`（仿真） | `make_robot(config)` | 全部操作。一连上就获取控制，不弹确认。 |
 | `view`（真机只读） | `hirobot.sim.view.open_read_only(config)` | 只看。驱动不建命令通道，控制按钮都隐藏。 |
@@ -64,14 +64,14 @@ hiApp setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
 
 ## 账号和登录
 
-hiApp 听 `127.0.0.1`、`localhost`、`::1` 以外的地址，或者给了 `--login` 时，开启账号。这时所有 API 和 WebSocket
+hiUI 听 `127.0.0.1`、`localhost`、`::1` 以外的地址，或者给了 `--login` 时，开启账号。这时所有 API 和 WebSocket
 都要登录。页面本身和静态文件不要登录，好显示登录页。
 
-- **第一个账号**是管理员，注册时要填 hiApp 打印在终端里的初始化码。初始化码每次启动重新生成，只在还没有账号时打印。
+- **第一个账号**是管理员，注册时要填 hiUI 打印在终端里的初始化码。初始化码每次启动重新生成，只在还没有账号时打印。
 - **之后的账号**要等管理员在"用户管理"页批准。管理员能批准、删除账号，不能删自己。
 - **用户名和密码**：用户名 1 到 32 个字母、数字、`_`、`.` 或 `-`，不分大小写不能重名；密码至少 8 位。
 - **登录失败**：同一个用户名 5 分钟内错 5 次后，这个名字的登录回 429，直到最早那次失败过了 5 分钟。
-- **登录状态**：登录发 `hiapp_session` cookie（HttpOnly、SameSite=Strict；请求走 HTTPS 时加 Secure）。
+- **登录状态**：登录发 `hiui_session` cookie（HttpOnly、SameSite=Strict；请求走 HTTPS 时加 Secure）。
   重启服务不掉，30 天没用才过期。退出登录或被管理员删除后，WebSocket 马上断开。
 - **账号文件**（`--users`）存 scrypt 密码哈希和会话 id 的 SHA-256，不存密码和会话 id 本身，权限 0600。
   删掉它就删掉了所有账号，下次启动会再打印初始化码。
@@ -83,9 +83,9 @@ hiApp 听 `127.0.0.1`、`localhost`、`::1` 以外的地址，或者给了 `--lo
 手机上不用装任何东西。让服务听所有网卡，在手机上打开 "on the network" 那个地址：
 
 ```bash
-hiapp --host 0.0.0.0 --config unitree_g1_mujoco
-# hiApp on the network: http://192.168.1.20:8600/   <- 在手机上打开这个
-# hiApp setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
+hiui --host 0.0.0.0 --config unitree_g1_mujoco
+# hiUI on the network: http://192.168.1.20:8600/   <- 在手机上打开这个
+# hiUI setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
 ```
 
 - 打印的是电脑默认路由那张网卡的地址。电脑有几张网卡（有线、Wi-Fi、VPN）时，换成手机所在网络的那个地址（`ip addr`）。
@@ -95,11 +95,11 @@ hiapp --host 0.0.0.0 --config unitree_g1_mujoco
 
 ## 经过隧道或反向代理
 
-隧道（比如 Cloudflare 隧道）或反向代理从 `127.0.0.1` 连到 hiApp，hiApp 看不出请求来自外网。所以一定要加 `--login`：
+隧道（比如 Cloudflare 隧道）或反向代理从 `127.0.0.1` 连到 hiUI，hiUI 看不出请求来自外网。所以一定要加 `--login`：
 
 ```bash
 # 终端 1：只听本机，并且要账号
-hiapp --login --config unitree_g1_mujoco --no-browser
+hiui --login --config unitree_g1_mujoco --no-browser
 # 终端 2：打印 https://<随机名字>.trycloudflare.com
 cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8600
 ```

@@ -1,4 +1,4 @@
-# 👋 hiApp: An App for hi-Series Agentic Robot Software Stacks
+# 👋 hiUI: An App for hi-Series Agentic Robot Software Stacks
 
 <div align="center">
 
@@ -6,13 +6,13 @@
 
 [OpenMOSS Group](https://openmoss.ai) / [Shanghai Innovation Institute](https://www.sii.edu.cn/) / [Fudan University](https://www.fudan.edu.cn/en/)
 
-**English** | [简体中文](./README.zh-CN.md) · **Docs:** [Online docs](https://humanoidintelligence.github.io/hiApp/) · [Install](docs/install.md) · [Pages](docs/features.md) · [Configuration](docs/config.md) · [HTTP API](docs/api.md) · [Examples](examples/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+**English** | [简体中文](./README.zh-CN.md) · **Docs:** [Online docs](https://humanoidintelligence.github.io/hiUI/) · [Install](docs/install.md) · [Pages](docs/features.md) · [Configuration](docs/config.md) · [HTTP API](docs/api.md) · [Examples](examples/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 **Companions:** [hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiAgent](https://github.com/humanoidintelligence/hiAgent)
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/overview-en-dark.png"><img src="assets/overview-en-light.png" alt="hiApp home page on a simulated Unitree G1: 3D model, base attitude and joint sliders, head camera"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/overview-en-dark.png"><img src="assets/overview-en-light.png" alt="hiUI home page on a simulated Unitree G1: 3D model, base attitude and joint sliders, head camera"></picture>
 
 > [!WARNING]
 > **Status: early draft.** The interface below may change.
@@ -41,14 +41,16 @@
 
 ## Introduction
 
-hiApp is a web app for the end users of the hi stack. Pick a robot, see its joints, base,
+hiUI is a web app for the end users of the hi stack. Pick a robot, see its joints, base,
 cameras and health, move it with sliders, run its built-in skills, and stop it, all from a
 browser and without writing code. The first version drives a
 [hiRobot](https://github.com/humanoidintelligence/hiRobot) `Robot`; agents (hiAgent),
 teleoperation and evaluation come later as modules in the same interface.
 
+hiUI was called hiApp before 0.0.7 (package `hiapp`, command `hiapp`).
+
 Every command goes through hiRobot's whole stack: a command lease, the safety gate, then the
-driver. hiApp adds no shortcut around them.
+driver. hiUI adds no shortcut around them.
 
 ## Unified interface
 
@@ -58,7 +60,7 @@ a client of that API, on the same port, and a script can call it too.
 
 | Part | What it is |
 | --- | --- |
-| Command | `hiapp --config <name> --mode sim\|view\|control`: MuJoCo (or the toy body), the real robot read-only, the real robot with commands |
+| Command | `hiui --config <name> --mode sim\|view\|control`: MuJoCo (or the toy body), the real robot read-only, the real robot with commands |
 | Pages | Home, Info, Motion (robots with motion controls), Cameras, Joints, Skills, Log |
 | Session | `GET /api/configs`, `POST /api/session` `{"config", "mode"}`, `DELETE /api/session` |
 | Commands | `POST /api/claim`, `/api/targets`, `/api/joint_velocity`, `/api/motion`, `/api/velocity`, `/api/hold`, `/api/estop` |
@@ -71,7 +73,7 @@ Configs, the `Robot` contract and the safety gate are in
 ## Supported robots
 
 - **Every hiRobot config** (44 in 0.0.15): joint sliders, Info, Skills, Log and its cameras; with a body model also the 3D model and MuJoCo, without one (`agibot_g1`, `agibot_x1`, `mondo_beni_real`) the toy body.
-- **Walking and the Motion page** (`hiapp[wbc]`): Unitree G1 (`unitree_g1_mujoco_standing`), Mondo Beni, EngineAI PM01 and T800, RoboParty RPO and RP1 (`<robot>_mujoco`).
+- **Walking and the Motion page** (`hiui[wbc]`): Unitree G1 (`unitree_g1_mujoco_standing`), Mondo Beni, EngineAI PM01 and T800, RoboParty RPO and RP1 (`<robot>_mujoco`).
 - **Wheel speed sliders, Robot readings** (head gyro): Mondo Beni.
 - **Depth images**: the head camera of the MuJoCo Unitree G1 (`unitree_g1_mujoco`, `unitree_g1_dex3_mujoco`).
 
@@ -81,14 +83,14 @@ hiWBC); which real robots have drivers, and how to set each up, is in hiRobot's
 
 ## Quick start
 
-**Setup.** hiApp needs hiRobot 0.0.15 or later; install it first:
+**Setup.** hiUI needs hiRobot 0.0.15 or later; install it first:
 
 ```bash
 pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.15"
-git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
+git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
 pip install -e '.[camera]'
-hiapp                                  # opens the robot picker in a browser
-hiapp --config unitree_g1_mujoco       # connects to a MuJoCo G1 at start
+hiui                                  # opens the robot picker in a browser
+hiui --config unitree_g1_mujoco       # connects to a MuJoCo G1 at start
 ```
 
 **Simulation.** Fetch the body models once with `hirobot assets fetch --all`; a config without
@@ -140,14 +142,14 @@ count to open Info. **EN / 中** and the theme button switch language and light 
 
 ## Access
 
-Anyone who can open the page can move the robot, so hiApp asks for an account whenever it can
+Anyone who can open the page can move the robot, so hiUI asks for an account whenever it can
 be reached from another machine.
 
 ### This computer
 
 ```bash
-hiapp --config unitree_g1_mujoco
-# hiApp: http://127.0.0.1:8600/
+hiui --config unitree_g1_mujoco
+# hiUI: http://127.0.0.1:8600/
 ```
 
 The default bind is `127.0.0.1:8600`: only this computer can open it, and no account is needed.
@@ -156,17 +158,17 @@ The default bind is `127.0.0.1:8600`: only this computer can open it, and no acc
 ### Local network (a phone or a laptop on the same network)
 
 ```bash
-hiapp --host 0.0.0.0 --config unitree_g1_mujoco
-# hiApp: http://127.0.0.1:8600/
-# hiApp on the network: http://192.168.1.20:8600/   <- open this on the other device
-# hiApp accounts: ~/.cache/hiapp/users.json
-# hiApp setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
+hiui --host 0.0.0.0 --config unitree_g1_mujoco
+# hiUI: http://127.0.0.1:8600/
+# hiUI on the network: http://192.168.1.20:8600/   <- open this on the other device
+# hiUI accounts: ~/.cache/hiui/users.json
+# hiUI setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
 ```
 
 - Listening on any address other than this computer requires an account. The first account
   registered becomes the admin and needs the setup code printed in the terminal; later
   accounts wait until the admin approves them on the Users page. Accounts are kept in
-  `~/.cache/hiapp/users.json` (`HIAPP_HOME` moves the folder, `--users` the file). A login lasts
+  `~/.cache/hiui/users.json` (`HIUI_HOME` moves the folder, `--users` the file). A login lasts
   30 days and survives restarts.
 - The printed network address is the interface of the default route. With several interfaces
   (wired, Wi-Fi, VPN) the other device may need the address of another one (`ip addr`).
@@ -182,7 +184,7 @@ and forwards HTTPS requests to the local port, with no open port and no sudo. Fo
 
 ```bash
 # terminal 1: listen on this machine only, and require accounts (--login)
-hiapp --login --config unitree_g1_mujoco --no-browser
+hiui --login --config unitree_g1_mujoco --no-browser
 # terminal 2: prints https://<random-name>.trycloudflare.com
 cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8600
 ```

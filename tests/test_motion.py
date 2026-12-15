@@ -3,9 +3,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from hiapp import motion, server
-from hiapp.server import _robot_configs, create_app
-from hiapp.session import Session
+from hiui import motion, server
+from hiui.server import _robot_configs, create_app
+from hiui.session import Session
 
 
 @pytest.fixture(autouse=True)

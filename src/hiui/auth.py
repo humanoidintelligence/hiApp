@@ -1,4 +1,4 @@
-"""Accounts for hiApp: register, admin approval, login sessions.
+"""Accounts for hiUI: register, admin approval, login sessions.
 
 The first account registered becomes the admin and can log in at once; it needs the one-time
 setup code the server prints at start, so a stranger who finds the page first cannot take it.
@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
-COOKIE = "hiapp_session"
+COOKIE = "hiui_session"
 #: A login lasts this long without being used again (seconds).
 SESSION_TTL = 30 * 24 * 3600
 #: This many failed logins for one name within FAIL_WINDOW seconds lock that name out for the

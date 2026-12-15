@@ -1,4 +1,4 @@
-"""The hiApp web server: the HTTP API, the live WebSocket and the static UI."""
+"""The hiUI web server: the HTTP API, the live WebSocket and the static UI."""
 
 from __future__ import annotations
 
@@ -15,11 +15,11 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from hiapp import datasets, model3d, motion, viz
-from hiapp import depth as depth_mod
-from hiapp.auth import COOKIE, SESSION_TTL, AuthError, UserStore
-from hiapp.model3d import safe_detail
-from hiapp.session import MODES, Session, sim_plan
+from hiui import datasets, model3d, motion, viz
+from hiui import depth as depth_mod
+from hiui.auth import COOKIE, SESSION_TTL, AuthError, UserStore
+from hiui.model3d import safe_detail
+from hiui.session import MODES, Session, sim_plan
 
 logger = logging.getLogger(__name__)
 
@@ -134,7 +134,7 @@ def _sim_facts(config: str) -> Dict[str, Any]:
 
 def _model_missing(config: str) -> str:
     """:func:`missing_model` for a ``*_mujoco`` preset (other configs fall back to the toy
-    body), checked each time: a model installed while hiApp runs is seen at once."""
+    body), checked each time: a model installed while hiUI runs is seen at once."""
     if not _sim_facts(config)["sim_only"]:
         return ""
     return missing_model(config)
@@ -183,14 +183,14 @@ def _picker_refs() -> motion.Refs:
 
 
 def _motion_index() -> Dict[str, List[Dict[str, Any]]]:
-    """:func:`hiapp.motion.motion_index` of the picker's configs."""
+    """:func:`hiui.motion.motion_index` of the picker's configs."""
     return motion.motion_index(_picker_refs())
 
 
 def _robot_configs() -> list:
     """The picker: each robot config with a short summary, its motion controls folded in.
 
-    A motion control of a listed config (:mod:`hiapp.motion`) is not listed itself; its
+    A motion control of a listed config (:mod:`hiui.motion`) is not listed itself; its
     base lists it under ``motion``. A ``wbc`` config with no listed base stays.
     """
     from hirobot import load_embodiment
@@ -250,9 +250,9 @@ def create_app(users: Optional[UserStore] = None, session_factory=Session,
     """Build the app. With ``users``, every API call needs a logged-in, approved account.
 
     ``data`` is the directory of recorded datasets served under ``/datasets``; ``visualizer``
-    (a :class:`hiapp.viz.Visualizer`) is proxied under ``/viz``. Both need a login too.
+    (a :class:`hiui.viz.Visualizer`) is proxied under ``/viz``. Both need a login too.
     """
-    app = FastAPI(title="hiApp", docs_url="/api/docs", redoc_url=None)
+    app = FastAPI(title="hiUI", docs_url="/api/docs", redoc_url=None)
     state: Dict[str, Any] = {"session": None}
     lock = threading.Lock()
     models = model3d.Cache()  # the 3D model of the current session, built on first use
@@ -539,7 +539,7 @@ def create_app(users: Optional[UserStore] = None, session_factory=Session,
         try:
             import cv2
         except ImportError:
-            raise HTTPException(501, "camera view needs opencv-python (pip install 'hiapp[camera]')")
+            raise HTTPException(501, "camera view needs opencv-python (pip install 'hiui[camera]')")
 
         def frames():
             import time
@@ -573,7 +573,7 @@ def create_app(users: Optional[UserStore] = None, session_factory=Session,
         try:
             import cv2
         except ImportError:
-            raise HTTPException(501, "camera view needs opencv-python (pip install 'hiapp[camera]')")
+            raise HTTPException(501, "camera view needs opencv-python (pip install 'hiui[camera]')")
 
         def frames():
             import time
@@ -603,7 +603,7 @@ def create_app(users: Optional[UserStore] = None, session_factory=Session,
                 "near": depth_mod.NEAR, "far": depth_mod.FAR}
 
     # ------------------------------------------------------------- 3D model (read-only)
-    # hiApp's own MuJoCo model of the body, for drawing only: it never touches the robot.
+    # hiUI's own MuJoCo model of the body, for drawing only: it never touches the robot.
     # Poses come from the session's latest snapshot, so no robot call leaves its thread.
 
     def model_of(s: Session) -> model3d.Model:

@@ -3,8 +3,8 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "hiapp"
-version = "0.0.6"
+name = "hiui"
+version = "0.0.7"
 description = "An app for hi-Series agentic robot software stacks."
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -36,9 +36,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/humanoidintelligence/hiApp"
-Repository = "https://github.com/humanoidintelligence/hiApp"
-Changelog = "https://github.com/humanoidintelligence/hiApp/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/humanoidintelligence/hiUI"
+Repository = "https://github.com/humanoidintelligence/hiUI"
+Changelog = "https://github.com/humanoidintelligence/hiUI/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 camera = ["opencv-python"]
@@ -47,13 +47,13 @@ dev = ["pytest", "ruff", "httpx"]
 wbc = ["hiwbc @ git+https://github.com/humanoidintelligence/hiWBC.git@v0.0.7"]
 
 [project.scripts]
-hiapp = "hiapp.cli:main"
+hiui = "hiui.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-hiapp = ["web/*", "web/**/*"]
+hiui = ["web/*", "web/**/*"]
 
 [tool.ruff]
 line-length = 100

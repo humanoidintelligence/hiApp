@@ -1,11 +1,11 @@
-# hiApp pages
+# hiUI pages
 
 English | [简体中文](./features.zh-CN.md)
 
-What each page of hiApp shows and what it lets you do. Every page except the robot picker
+What each page of hiUI shows and what it lets you do. Every page except the robot picker
 needs a connected robot. Flags named here are described in [config.md](config.md).
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../assets/overview-en-dark.png"><img src="../assets/overview-en-light.png" alt="hiApp home page on a simulated Unitree G1"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../assets/overview-en-dark.png"><img src="../assets/overview-en-light.png" alt="hiUI home page on a simulated Unitree G1"></picture>
 
 ## Contents
 
@@ -42,7 +42,7 @@ Joints (`#joints`) pages have no side-bar item; their content is on the home pag
 - **Robot name** with a coloured tag for the connection mode: Sim, Real · read-only, or
   Real · control. Without a robot it opens the picker. With one it opens a menu: "Switch
   robot", "Reset" and "Disconnect". Reset and disconnecting a real robot ask first; on
-  disconnect hiApp releases control and the robot holds its pose.
+  disconnect hiUI releases control and the robot holds its pose.
 - **Control switch.** Shows who commands the robot: "No control", "Web has control" or
   "Control taken over" (another program took the command lease). Click it to take or
   release control. On a real robot, taking control asks for a confirmation first. A
@@ -80,7 +80,7 @@ dialog remembers the last mode and interface for each config in the browser.
 
 - **Stage**: one source fills the page, the **3D model** of the robot (drag to orbit, scroll
   to zoom, "Reset view" at the end of its caption) or a camera. The 3D model is drawn from
-  hiApp's own copy of the robot's model and never touches the robot. A robot without a model
+  hiUI's own copy of the robot's model and never touches the robot. A robot without a model
   shows the reason instead.
 - **Thumbnails** at the top right: every camera, an RGB-D camera's depth view after its
   colour view, and the 3D model. Click one to put it on the stage.
@@ -103,7 +103,7 @@ measured position within the joint's limits, and the velocity. Click a row to pl
 measured position and target in the live chart; the filter box hides joints whose name does
 not match.
 
-With control, each joint has a slider that sets its **target**. hiApp's control loop moves
+With control, each joint has a slider that sets its **target**. hiUI's control loop moves
 the command toward the target at 0.5 rad/s at most, so however fast you drag, the robot
 follows slowly. Joints whose driver gives no limits use ±π and say so. Without control the
 sliders are greyed out; on a read-only connection only the measured values show. Under a
@@ -142,7 +142,7 @@ nominal periods yellow, unchanged for 1 s red.
 
 ## Motion
 
-Shown for a robot with motion controls, which needs `hiapp[wbc]`
+Shown for a robot with motion controls, which needs `hiui[wbc]`
 ([install.md](install.md#5-walking-robots-optional)). One card per option: "None (joint
 control)", a slider for every joint, and each whole-body controller (Unitree G1: SONIC and
 Unitree Loco; Mondo Beni, EngineAI PM01 and T800, RoboParty RPO and RP1: their Loco). A card
@@ -198,6 +198,6 @@ The same pages, laid out for a narrow screen (760 px wide or less):
 
 ## Commands always pass hiRobot's checks
 
-Every command from hiApp goes through hiRobot's command lease, its safety gate and then the
-driver. hiApp adds no shortcut around them. When the browser disconnects from a real robot,
-hiApp releases control and the robot holds its pose.
+Every command from hiUI goes through hiRobot's command lease, its safety gate and then the
+driver. hiUI adds no shortcut around them. When the browser disconnects from a real robot,
+hiUI releases control and the robot holds its pose.

@@ -1,4 +1,4 @@
-# 👋 hiApp：面向 hi 系列智能体机器人软件栈的应用
+# 👋 hiUI：面向 hi 系列智能体机器人软件栈的应用
 
 <div align="center">
 
@@ -6,13 +6,13 @@
 
 [OpenMOSS](https://openmoss.ai) / [上海创智学院](https://www.sii.edu.cn/) / [复旦大学](https://www.fudan.edu.cn/)
 
-[English](./README.md) | **简体中文** · **文档：** [在线文档](https://humanoidintelligence.github.io/hiApp/zh-CN/) · [安装](docs/install.zh-CN.md) · [页面](docs/features.zh-CN.md) · [配置](docs/config.zh-CN.md) · [HTTP 接口](docs/api.zh-CN.md) · [示例](examples/README.md) · [更新日志](CHANGELOG.zh-CN.md) · [贡献指南](CONTRIBUTING.md)
+[English](./README.md) | **简体中文** · **文档：** [在线文档](https://humanoidintelligence.github.io/hiUI/zh-CN/) · [安装](docs/install.zh-CN.md) · [页面](docs/features.zh-CN.md) · [配置](docs/config.zh-CN.md) · [HTTP 接口](docs/api.zh-CN.md) · [示例](examples/README.md) · [更新日志](CHANGELOG.zh-CN.md) · [贡献指南](CONTRIBUTING.md)
 
 **配套项目：** [hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiAgent](https://github.com/humanoidintelligence/hiAgent)
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/overview-zh-dark.png"><img src="assets/overview-zh-light.png" alt="hiApp 首页，仿真 Unitree G1：3D 模型、基座姿态和关节滑条、头部相机"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/overview-zh-dark.png"><img src="assets/overview-zh-light.png" alt="hiUI 首页，仿真 Unitree G1：3D 模型、基座姿态和关节滑条、头部相机"></picture>
 
 > [!WARNING]
 > **状态：早期草稿。** 下面的界面可能会变。
@@ -40,11 +40,13 @@
 
 ## 简介
 
-hiApp 是给 hi 栈最终用户的网页应用。选一台机器人，看它的关节、基座、相机和健康状态，用滑条让它动，
+hiUI 是给 hi 栈最终用户的网页应用。选一台机器人，看它的关节、基座、相机和健康状态，用滑条让它动，
 运行它自带的技能，让它停下，全在浏览器里做，不用写代码。第一版驱动一个
 [hiRobot](https://github.com/humanoidintelligence/hiRobot) `Robot`；agent（hiAgent）、遥操作和评测以后作为模块加进同一个界面。
 
-每条命令都走 hiRobot 的整个栈：命令租约、安全门，然后是驱动。hiApp 不加任何绕过它们的捷径。
+hiUI 在 0.0.7 之前叫 hiApp（包名和命令都是 `hiapp`）。
+
+每条命令都走 hiRobot 的整个栈：命令租约、安全门，然后是驱动。hiUI 不加任何绕过它们的捷径。
 
 ## 统一接口
 
@@ -53,7 +55,7 @@ hiApp 是给 hi 栈最终用户的网页应用。选一台机器人，看它的�
 
 | 部分 | 内容 |
 | --- | --- |
-| 命令 | `hiapp --config <名字> --mode sim\|view\|control`：MuJoCo（或 toy 本体）、真机只读、真机可控制 |
+| 命令 | `hiui --config <名字> --mode sim\|view\|control`：MuJoCo（或 toy 本体）、真机只读、真机可控制 |
 | 页面 | 首页、信息、运控（带运控的机器人）、相机、关节、技能、日志 |
 | 会话 | `GET /api/configs`、`POST /api/session` `{"config", "mode"}`、`DELETE /api/session` |
 | 命令 | `POST /api/claim`、`/api/targets`、`/api/joint_velocity`、`/api/motion`、`/api/velocity`、`/api/hold`、`/api/estop` |
@@ -65,7 +67,7 @@ hiApp 是给 hi 栈最终用户的网页应用。选一台机器人，看它的�
 ## 支持的机器人
 
 - **所有 hiRobot 配置**（0.0.15 里 44 个）：关节滑条、信息、技能、日志和它的相机；有本体模型的还有 3D 模型并在 MuJoCo 里跑，没有的（`agibot_g1`、`agibot_x1`、`mondo_beni_real`）跑 toy 本体。
-- **走路和运控页**（`hiapp[wbc]`）：Unitree G1（`unitree_g1_mujoco_standing`）、Mondo Beni、EngineAI PM01 和 T800、RoboParty RPO 和 RP1（`<机器人>_mujoco`）。
+- **走路和运控页**（`hiui[wbc]`）：Unitree G1（`unitree_g1_mujoco_standing`）、Mondo Beni、EngineAI PM01 和 T800、RoboParty RPO 和 RP1（`<机器人>_mujoco`）。
 - **轮子速度滑条、机器人附加读数**（头部陀螺仪）：Mondo Beni。
 - **深度图**：MuJoCo 里 Unitree G1 的头部相机（`unitree_g1_mujoco`、`unitree_g1_dex3_mujoco`）。
 
@@ -74,14 +76,14 @@ hiApp 是给 hi 栈最终用户的网页应用。选一台机器人，看它的�
 
 ## 快速开始
 
-**安装。** hiApp 需要 hiRobot 0.0.15 或更新版本，先装它：
+**安装。** hiUI 需要 hiRobot 0.0.15 或更新版本，先装它：
 
 ```bash
 pip install "hirobot[sim,assets] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.15"
-git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
+git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
 pip install -e '.[camera]'
-hiapp                                  # 在浏览器里打开机器人选择页
-hiapp --config unitree_g1_mujoco       # 启动时就连上 MuJoCo 里的 G1
+hiui                                  # 在浏览器里打开机器人选择页
+hiui --config unitree_g1_mujoco       # 启动时就连上 MuJoCo 里的 G1
 ```
 
 **仿真。** 先用 `hirobot assets fetch --all` 下载一次本体模型；没有模型的配置跑 hiRobot 的 toy 本体，
@@ -116,13 +118,13 @@ hiapp --config unitree_g1_mujoco       # 启动时就连上 MuJoCo 里的 G1
 
 ## 访问方式
 
-能打开网页的人就能让机器人动，所以只要别的机器能连上，hiApp 就要求登录。
+能打开网页的人就能让机器人动，所以只要别的机器能连上，hiUI 就要求登录。
 
 ### 本机
 
 ```bash
-hiapp --config unitree_g1_mujoco
-# hiApp: http://127.0.0.1:8600/
+hiui --config unitree_g1_mujoco
+# hiUI: http://127.0.0.1:8600/
 ```
 
 默认听 `127.0.0.1:8600`：只有这台电脑能打开，不用账号。`--port` 换端口。
@@ -130,15 +132,15 @@ hiapp --config unitree_g1_mujoco
 ### 内网（同一网络里的手机或电脑）
 
 ```bash
-hiapp --host 0.0.0.0 --config unitree_g1_mujoco
-# hiApp: http://127.0.0.1:8600/
-# hiApp on the network: http://192.168.1.20:8600/   <- 在另一台设备上打开这个
-# hiApp accounts: ~/.cache/hiapp/users.json
-# hiApp setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
+hiui --host 0.0.0.0 --config unitree_g1_mujoco
+# hiUI: http://127.0.0.1:8600/
+# hiUI on the network: http://192.168.1.20:8600/   <- 在另一台设备上打开这个
+# hiUI accounts: ~/.cache/hiui/users.json
+# hiUI setup code: 1a2b3c4d  (no accounts yet: register the admin with this code)
 ```
 
 - 听本机以外的任何地址都要账号。第一个注册的账号是管理员，注册时要填终端里打印的初始化码；之后注册的账号要等
-  管理员在"用户管理"页批准。账号存在 `~/.cache/hiapp/users.json`（`HIAPP_HOME` 改目录，`--users` 改文件）。登录保持 30 天，重启服务不掉。
+  管理员在"用户管理"页批准。账号存在 `~/.cache/hiui/users.json`（`HIUI_HOME` 改目录，`--users` 改文件）。登录保持 30 天，重启服务不掉。
 - 打印的内网地址是默认路由那张网卡的。机器有几张网卡（有线、Wi-Fi、VPN）时，另一台设备可能要用别的网卡地址（`ip addr`）。
 - 打不开时检查：两台设备在同一网段、Wi-Fi 没开客户端隔离、防火墙放行了端口（`sudo ufw allow 8600/tcp`）。
 - 普通 HTTP 会把密码暴露给网络上能抓包的人，只在可信网络里用。
@@ -150,7 +152,7 @@ hiapp --host 0.0.0.0 --config unitree_g1_mujoco
 
 ```bash
 # 终端 1：只听本机，并要求登录（--login）
-hiapp --login --config unitree_g1_mujoco --no-browser
+hiui --login --config unitree_g1_mujoco --no-browser
 # 终端 2：打印 https://<随机名>.trycloudflare.com
 cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8600
 ```

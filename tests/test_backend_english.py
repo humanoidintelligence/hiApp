@@ -1,4 +1,4 @@
-"""The backend speaks English only: no CJK text in src/hiapp/*.py, comments included.
+"""The backend speaks English only: no CJK text in src/hiui/*.py, comments included.
 
 The front end translates by the machine-readable codes the backend sends with each message.
 """
@@ -6,12 +6,12 @@ The front end translates by the machine-readable codes the backend sends with ea
 import re
 from pathlib import Path
 
-import hiapp
+import hiui
 
 #: CJK unified ideographs, CJK symbols and punctuation, full-width forms.
 CJK = re.compile("[一-鿿　-〿＀-￯]")
 
-PACKAGE = Path(hiapp.__file__).parent
+PACKAGE = Path(hiui.__file__).parent
 
 
 def test_backend_sources_have_no_cjk():

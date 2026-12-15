@@ -1,8 +1,8 @@
-"""Walk a robot in simulation through hiApp's HTTP API, from a script.
+"""Walk a robot in simulation through hiUI's HTTP API, from a script.
 
-Start hiApp first (walking needs ``pip install 'hiapp[wbc]'`` and the controller's files):
+Start hiUI first (walking needs ``pip install 'hiui[wbc]'`` and the controller's files):
 
-    hiapp --no-browser
+    hiui --no-browser
 
 then, in another terminal:
 
@@ -29,7 +29,7 @@ PERIOD = 0.1  # seconds between walk commands; each one lasts 0.3 s on the serve
 
 
 class Api:
-    """JSON calls to one hiApp server."""
+    """JSON calls to one hiUI server."""
 
     def __init__(self, base: str) -> None:
         self.base = base.rstrip("/")
@@ -48,7 +48,7 @@ class Api:
                 detail = e.reason
             raise SystemExit(f"{method} {path}: {e.code} {detail}") from None
         except urllib.error.URLError as e:
-            raise SystemExit(f"cannot reach hiApp at {self.base}: {e.reason}") from None
+            raise SystemExit(f"cannot reach hiUI at {self.base}: {e.reason}") from None
 
 
 def pick_motion(facts: dict, wanted: Optional[str]) -> str:
@@ -69,7 +69,7 @@ def pick_motion(facts: dict, wanted: Optional[str]) -> str:
 
 def main(argv: Optional[list] = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--url", default="http://127.0.0.1:8600", help="hiApp server")
+    p.add_argument("--url", default="http://127.0.0.1:8600", help="hiUI server")
     p.add_argument("--config", default="mondo_beni_mujoco", help="robot config to connect")
     p.add_argument("--motion", help="walking controller id (default: the first one ready)")
     p.add_argument("--vx", type=float, default=0.3, help="forward speed, m/s")

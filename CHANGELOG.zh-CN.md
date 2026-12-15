@@ -1,8 +1,20 @@
 # 更新日志
 
-每个 hiApp 版本用户看得到的变化，新的在上面。格式参照
+每个 hiUI（原名 hiApp）版本用户看得到的变化，新的在上面。格式参照
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
+
+## [0.0.7] - 2026-12-15
+
+hiApp 改名为 hiUI。
+
+### 变更
+
+- **不兼容**：hiApp 改名为 hiUI。包名是 `hiui`（`pip install hiui`、`import hiui`），命令是 `hiui`，
+  仓库和在线文档搬到 <https://github.com/humanoidintelligence/hiUI> 和 <https://humanoidintelligence.github.io/hiUI/zh-CN/>。
+  数据目录是 `~/.cache/hiui`，对应环境变量 `HIUI_HOME`；另外两个环境变量是 `HIUI_DATA`、`HIUI_VIZ`。
+  已有的 `~/.cache/hiapp/users.json` 或 `~/.hiapp/users.json` 在 `~/.cache/hiui/users.json` 出现前继续用；
+  没设 `HIUI_HOME` 时仍读 `HIAPP_HOME`。`HIAPP_DATA`、`HIAPP_VIZ` 不再读。浏览器里保存的语言、主题和上次连接设置会丢一次。
 
 ## [0.0.6] - 2026-12-13
 
@@ -138,9 +150,10 @@ RGB-D 相机的深度图，以及 hiRobot 新增的 Pollen Robotics 机器人。
   之后的账号等管理员批准。可以放在隧道或反向代理后面用。
 - 中英文界面，浅色和深色主题，手机布局。
 
-[0.0.6]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.5...v0.0.6
-[0.0.5]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.4...v0.0.5
-[0.0.4]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.3...v0.0.4
-[0.0.3]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.2...v0.0.3
-[0.0.2]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.1...v0.0.2
-[0.0.1]: https://github.com/humanoidintelligence/hiApp/releases/tag/v0.0.1
+[0.0.7]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.6...v0.0.7
+[0.0.6]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.5...v0.0.6
+[0.0.5]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.4...v0.0.5
+[0.0.4]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.3...v0.0.4
+[0.0.3]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.2...v0.0.3
+[0.0.2]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.1...v0.0.2
+[0.0.1]: https://github.com/humanoidintelligence/hiUI/releases/tag/v0.0.1

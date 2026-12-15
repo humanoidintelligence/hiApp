@@ -5,9 +5,9 @@ import pytest
 from fastapi.testclient import TestClient
 from test_i18n import PLACEHOLDER, _tables
 
-from hiapp import auth, monitor
-from hiapp.auth import AuthError, UserStore
-from hiapp.server import create_app
+from hiui import auth, monitor
+from hiui.auth import AuthError, UserStore
+from hiui.server import create_app
 
 PW = "correct horse"
 

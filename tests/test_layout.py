@@ -4,7 +4,7 @@ import re
 from html.parser import HTMLParser
 from pathlib import Path
 
-WEB = Path(__file__).resolve().parents[1] / "src" / "hiapp" / "web"
+WEB = Path(__file__).resolve().parents[1] / "src" / "hiui" / "web"
 
 
 def _read(name):

@@ -1,4 +1,4 @@
-// hiApp front end: plain ES module, no build step.
+// hiUI front end: plain ES module, no build step.
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -183,7 +183,7 @@ function openConnect(c, page = "overview") {
   $("#dc-sub").textContent = t("dc.sub", { robot: c.robot, n: c.dofs }) + " · "
     + t(c.sim ? "dc.mujoco" : "dc.toy");
   $("#dc-sub").title = c.sim ? "" : t("sim.toy_why", { why: c.sim_why || "—" });
-  const last = JSON.parse(localStorage.getItem("hiapp.last." + c.name) || "{}");
+  const last = JSON.parse(localStorage.getItem("hiui.last." + c.name) || "{}");
   // A config with its own sim: section is a simulator only; others may also open the real
   // robot. "Sim" is MuJoCo when every body has an MJCF, else hiRobot's kinematic toy body.
   $$("#dc-modes input").forEach((i) => {
@@ -208,7 +208,7 @@ function openConnect(c, page = "overview") {
     if (dlg.returnValue !== "ok") return;
     const mode = $("#dc-modes input:checked").value;
     const nic = $("#dc-real input[name=nic]").value.trim();
-    localStorage.setItem("hiapp.last." + c.name, JSON.stringify({ mode, nic }));
+    localStorage.setItem("hiui.last." + c.name, JSON.stringify({ mode, nic }));
     const overrides = mode !== "sim" && nic
       ? { body: { driver: { network_interface: nic } } } : {};
     await connectConfig(c.name, mode, overrides, page);
@@ -636,7 +636,7 @@ function buildJoints() {
   }
 }
 // Row names are localized words: refresh them when the language changes.
-window.addEventListener("hiapp:lang", () => {
+window.addEventListener("hiui:lang", () => {
   $$(".jgroup").forEach((det) => $$(".jrow", det).forEach((r) => {
     $(".jn", r).textContent = shortJointName(r.dataset.name, det.dataset.group);
   }));
@@ -1085,7 +1085,7 @@ function sync3d() {
   if (document.hidden) M3.polling = false;
 }
 document.addEventListener("visibilitychange", sync3d);
-window.addEventListener("hiapp:theme", () => { if (M3.viewer) M3.viewer.theme(); });
+window.addEventListener("hiui:theme", () => { if (M3.viewer) M3.viewer.theme(); });
 
 // One loop at a time: a new one (after the view was hidden and shown) ends the old one.
 async function pollPose(v) {
@@ -1945,7 +1945,7 @@ function openDataset(name) {
 }
 $("#btn-data-reload").addEventListener("click", loadDatasets);
 
-// The visualizer is same-origin: follow hiApp's theme without reloading it.
+// The visualizer is same-origin: follow hiUI's theme without reloading it.
 function themeDataFrame() {
   try {
     const doc = $("#data-frame").contentDocument;
@@ -1993,8 +1993,8 @@ function onSessionText() {
   const m = $("#connect-current .mode-tag"); if (m && s) m.textContent = t("mode." + s.mode);
   if (S.selJoint == null) $("#chart-name").textContent = t("jt.pick");
 }
-window.addEventListener("hiapp:lang", onLang);
-window.addEventListener("hiapp:theme", () => {
+window.addEventListener("hiui:lang", onLang);
+window.addEventListener("hiui:theme", () => {
   renderToggles(); if (S.page === "joints" || S.page === "overview") drawChart();
   themeDataFrame();
 });

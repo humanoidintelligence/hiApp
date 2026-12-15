@@ -5,9 +5,9 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-from hiapp import session as session_mod
-from hiapp.server import create_app
-from hiapp.session import Session, sim_plan
+from hiui import session as session_mod
+from hiui.server import create_app
+from hiui.session import Session, sim_plan
 
 pytest.importorskip("mujoco")
 
@@ -113,7 +113,7 @@ sim:
 
 
 def test_a_preset_without_its_model_says_so_and_does_not_connect(tmp_path):
-    from hiapp.server import missing_model
+    from hiui.server import missing_model
 
     config = _preset_without_model(tmp_path)
     why = missing_model(config)
@@ -136,10 +136,10 @@ def test_a_preset_without_its_model_says_so_and_does_not_connect(tmp_path):
 def test_the_missing_model_hint_is_hirobots_when_it_has_one(monkeypatch):
     import hirobot.assets
 
-    from hiapp.server import model_hint
+    from hiui.server import model_hint
 
     monkeypatch.setattr(hirobot.assets, "fetch_hint", lambda p: f"put {p} in place")
     assert model_hint("x.xml") == "put x.xml in place"
-    # a fetch_hint that fails: hiApp's own hint.
+    # a fetch_hint that fails: hiUI's own hint.
     monkeypatch.setattr(hirobot.assets, "fetch_hint", lambda p: 1 / 0)
     assert "hirobot assets" in model_hint("x.xml")

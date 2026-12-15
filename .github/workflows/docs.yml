@@ -34,8 +34,8 @@ jobs:
         if: github.event_name != 'pull_request' && vars.PAGES_DEPLOY == 'true'
         uses: actions/configure-pages@v5
       - name: Base path
-        # The Pages base path (/hiApp, or "" on a custom domain); _config.yml's for pull requests.
-        run: echo "HI_DOCS_BASEURL=${{ steps.pages.outputs.base_path || '/hiApp' }}" >> "$GITHUB_ENV"
+        # The Pages base path (/hiUI, or "" on a custom domain); _config.yml's for pull requests.
+        run: echo "HI_DOCS_BASEURL=${{ steps.pages.outputs.base_path || '/hiUI' }}" >> "$GITHUB_ENV"
       - name: Build
         env:
           JEKYLL_ENV: production

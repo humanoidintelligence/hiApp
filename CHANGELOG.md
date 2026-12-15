@@ -1,9 +1,24 @@
 # Changelog
 
-User-facing changes in each hiApp release, newest first. The format follows
+User-facing changes in each hiUI (formerly hiApp) release, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Before 0.1.0, any
 release may change the interface incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
+
+## [0.0.7] - 2026-12-15
+
+hiApp is now hiUI.
+
+### Changed
+
+- **breaking**: hiApp is renamed hiUI. The package is `hiui` (`pip install hiui`, `import hiui`),
+  the command is `hiui`, and the repository and online docs move to
+  <https://github.com/humanoidintelligence/hiUI> and <https://humanoidintelligence.github.io/hiUI/>.
+  The data folder is `~/.cache/hiui` and its variable `HIUI_HOME`; the other variables are
+  `HIUI_DATA` and `HIUI_VIZ`. An existing `~/.cache/hiapp/users.json` or `~/.hiapp/users.json`
+  is still used until `~/.cache/hiui/users.json` exists, and `HIAPP_HOME` is still read when
+  `HIUI_HOME` is unset. `HIAPP_DATA` and `HIAPP_VIZ` are no longer read. The browser forgets
+  its saved language, theme and last connection settings once.
 
 ## [0.0.6] - 2026-12-13
 
@@ -180,9 +195,10 @@ hiRobot's command lease and safety gate. Needs hiRobot 0.0.8 or later.
   proxy.
 - English and Chinese interface, light and dark theme; a phone layout.
 
-[0.0.6]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.5...v0.0.6
-[0.0.5]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.4...v0.0.5
-[0.0.4]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.3...v0.0.4
-[0.0.3]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.2...v0.0.3
-[0.0.2]: https://github.com/humanoidintelligence/hiApp/compare/v0.0.1...v0.0.2
-[0.0.1]: https://github.com/humanoidintelligence/hiApp/releases/tag/v0.0.1
+[0.0.7]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.6...v0.0.7
+[0.0.6]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.5...v0.0.6
+[0.0.5]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.4...v0.0.5
+[0.0.4]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.3...v0.0.4
+[0.0.3]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.2...v0.0.3
+[0.0.2]: https://github.com/humanoidintelligence/hiUI/compare/v0.0.1...v0.0.2
+[0.0.1]: https://github.com/humanoidintelligence/hiUI/releases/tag/v0.0.1

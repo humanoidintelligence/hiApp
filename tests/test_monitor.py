@@ -9,10 +9,10 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from hiapp import cli, monitor
-from hiapp import session as session_mod
-from hiapp.server import create_app
-from hiapp.session import EMPTY_STATUS, Session
+from hiui import cli, monitor
+from hiui import session as session_mod
+from hiui.server import create_app
+from hiui.session import EMPTY_STATUS, Session
 
 STATUS_KEYS = {"t", "battery", "max_joint_temperature", "joint_temperature", "board_temperature",
                "joint_faults", "fault", "audit", "safety", "command", "extra", "skill_running",
@@ -396,7 +396,7 @@ def test_websocket_status_message(fast_status):
             st = next(m for m in msgs if m["type"] == "status")
             assert STATUS_KEYS <= set(st)
             assert isinstance(st["alerts"], list)
-            assert any(e["kind"] == "claim" and e["lease"] == "hiapp" for e in st["events"])
+            assert any(e["kind"] == "claim" and e["lease"] == "hiui" for e in st["events"])
         finally:
             client.delete("/api/session")
 
@@ -418,7 +418,7 @@ def test_robot_reads_only_on_the_control_thread(fast_status):
             client.delete("/api/session")
     names = {n for n, _ in calls}
     assert names == set(ROBOT_CALLS), names
-    assert {t for _, t in calls} == {"hiapp-session"}, calls
+    assert {t for _, t in calls} == {"hiui-session"}, calls
     assert sum(n == "list_robot_skills" for n, _ in calls) == 1  # once, in _connect
     assert n_before > 0
 

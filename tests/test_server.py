@@ -5,7 +5,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from hiapp.server import create_app
+from hiui.server import create_app
 
 
 @pytest.fixture
@@ -61,7 +61,7 @@ def test_estop_then_reset(client):
 
 
 def _client_with(factory):
-    from hiapp.session import Session
+    from hiui.session import Session
 
     return TestClient(create_app(session_factory=lambda c, m, o: Session(
         c, m, o, robot_factory=factory)))

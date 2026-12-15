@@ -1,4 +1,4 @@
-# hiApp HTTP 接口
+# hiUI HTTP 接口
 
 [English](./api.md) | 简体中文
 
@@ -24,7 +24,7 @@
 - **关节按名字传**，不按下标：`{"left_elbow": 0.3}`。回复里的数组（`joint_pos`、`target`……）按
   `GET /api/session` 里 `joints` 的顺序。机器人没有的读数是 `null`。
 - 开了账号时，除了 `GET /api/auth/me` 和 `POST /api/auth/{login,register,logout}`，所有 `/api/*` 都要登录得到的
-  `hiapp_session` cookie。没有时回 401 `{"detail", "code": "login_required", "args": {}}`。
+  `hiui_session` cookie。没有时回 401 `{"detail", "code": "login_required", "args": {}}`。
   非管理员访问 `/api/auth/users*` 回 403（`"code": "admin_only"`）。
 - 错误：
 
@@ -47,7 +47,7 @@
 |---|---|---|
 | `GET /api/auth/me` | | 没开账号时 `{"required": false, "user": null}`；开了时 `{"required": true, "user": USER 或 null, "first": 还没有任何账号时为 true}` |
 | `POST /api/auth/register` | `{"name", "password", "setup_code"}` | `USER`。只有第一个账号要 `setup_code`。 |
-| `POST /api/auth/login` | `{"name", "password"}` | `USER`，并设 `hiapp_session` cookie |
+| `POST /api/auth/login` | `{"name", "password"}` | `USER`，并设 `hiui_session` cookie |
 | `POST /api/auth/logout` | | `{"ok": true}`，清掉 cookie |
 | `GET /api/auth/users` | | `[USER, ...]`（管理员） |
 | `POST /api/auth/users/{name}/approve` | | `USER`（管理员） |
@@ -128,7 +128,7 @@
 
 | 路由 | 请求体 | 回复 | 做什么 |
 |---|---|---|---|
-| `POST /api/claim` | | `{"control": true}` | 获取命令租约（名字是 `hiapp`），把目标设成实测姿态。 |
+| `POST /api/claim` | | `{"control": true}` | 获取命令租约（名字是 `hiui`），把目标设成实测姿态。 |
 | `POST /api/release` | | `{"control": false}` | 先保持，再交还租约。 |
 | `POST /api/targets` | `{"targets": {"关节": rad, ...}}` | `{"ok": true}` | 改给出的关节的目标，其余不变。控制循环以最多 `max_speed` 的速度向目标靠近。有全身控制器时只能给 `direct_joints`。 |
 | `POST /api/velocity` | `{"velocity": [vx, vy, wz]}` | `{"ok": true}` | 让 `walking` 的机器人走（机体坐标系，m/s、m/s、rad/s），超出 `velocity_limits` 的截断。管 0.3 秒：走的时候要一直重复发。全 0 马上站住。 |
@@ -140,7 +140,7 @@
 | `POST /api/skills/{name}` | `{"args": {...}}` | `{"result": ...}` | 运行一个机器人技能并等它结束（最多 120 秒）。 |
 | `DELETE /api/skills` | | `{"ok": true}` | 停下正在运行的技能。 |
 
-目标是位置目标。hiApp 从自己的控制循环里按机器人的 `control_hz` 发出，经过租约、hiRobot 的仲裁器和安全门，再到驱动。
+目标是位置目标。hiUI 从自己的控制循环里按机器人的 `control_hz` 发出，经过租约、hiRobot 的仲裁器和安全门，再到驱动。
 
 ## 读数
 
@@ -165,11 +165,11 @@
 - 每秒还有一条 `{"type": "status", ...}`：字段和 `GET /api/status` 一样，另加 `events`，即上一条 status 以来的命令事件。
 
 开了账号时，握手要带登录 cookie。服务端每秒再查一次，退出登录或账号被删后以 4401 关闭连接。
-连接断开时如果它正控制着真机，hiApp 放开控制，机器人保持姿态。
+连接断开时如果它正控制着真机，hiUI 放开控制，机器人保持姿态。
 
 ## 相机
 
-每个流都要 OpenCV（`hiapp[camera]`，没有时回 501），格式是 MJPEG（`multipart/x-mixed-replace`），最宽 640 像素，
+每个流都要 OpenCV（`hiui[camera]`，没有时回 501），格式是 MJPEG（`multipart/x-mixed-replace`），最宽 640 像素，
 每秒约 15 帧。
 
 | 路由 | 回复 |
@@ -205,7 +205,7 @@ curl -s -X DELETE $B/api/session                    # {"connected":false}
 
 用脚本让机器人走路，见 [`examples/walk_over_http.py`](../examples/walk_over_http.py)：
 它连上 MuJoCo 里的 Mondo Beni，切到走路控制器（`POST /api/motion`），每 0.1 秒发一次
-`POST /api/velocity`，最后让它站住并断开。要装 `hiapp[wbc]`，控制器的文件也要放好。
+`POST /api/velocity`，最后让它站住并断开。要装 `hiui[wbc]`，控制器的文件也要放好。
 
 开了账号时，先登录，再带上 cookie：
 

@@ -30,7 +30,7 @@ def test_example_listed_in_readme(path):
 def test_walk_example_says_why_it_cannot_connect(capsys):
     """No server on the port: a one-line reason, not a traceback."""
     walk = runpy.run_path(str(EXAMPLES[[p.name for p in EXAMPLES].index("walk_over_http.py")]))
-    with pytest.raises(SystemExit, match="cannot reach hiApp"):
+    with pytest.raises(SystemExit, match="cannot reach hiUI"):
         walk["main"](["--url", "http://127.0.0.1:9"])
 
 
